@@ -15,7 +15,7 @@ Features:
 - **YouTube tab** (needs a free YouTube Data API key, section 5): search on submit with quota tracking and caching, video pages with chapters parsed from the description, channel and playlist pages, read-only comments, local Watch Later and watch history, optional device-code sign-in for your subscriptions feed and playlists. Playback hands off to the YouTube app at the right timestamp
 - **Spotify tab** (needs a free Spotify client ID, section 6): search, your library, playlist/artist/album pages, likes, queue, and full playback control through the Spotify app (App Remote, with Web API fallback), plus a now-playing mini-bar. Signed-out browse mode plays 30-second previews
 
-Requirements: iOS 17.4 or later. Bundle ID: `com.wikinative.browser`.
+Requirements: iOS 17.4 or later. Bundle ID: `com.wikinative.app`.
 
 ---
 
