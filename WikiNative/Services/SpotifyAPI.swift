@@ -270,7 +270,7 @@ final class SpotifyAPI {
     }
 
     private func perform(method: String, path: String, query: [URLQueryItem], jsonBody: [String: Any]?, allowBrowseToken: Bool) async throws -> Data {
-        guard auth.hasClientID else { throw SpotifyError.noCredentials }
+        guard await auth.hasClientID else { throw SpotifyError.noCredentials }
         let token: String?
         if allowBrowseToken {
             token = await auth.anyAccessToken()

@@ -194,7 +194,7 @@ final class SpotifyRemote: NSObject, ObservableObject {
 
     func next() async {
         await runCommand(
-            remote: { remote, done in remote.playerAPI?.skipToNext { _, error in done(error) } },
+            remote: { remote, done in remote.playerAPI?.skip(toNext: { _, error in done(error) }) },
             web: { try await self.api.next() }
         )
         await refreshNowPlaying()
@@ -202,7 +202,7 @@ final class SpotifyRemote: NSObject, ObservableObject {
 
     func previous() async {
         await runCommand(
-            remote: { remote, done in remote.playerAPI?.skipToPrevious { _, error in done(error) } },
+            remote: { remote, done in remote.playerAPI?.skip(toPrevious: { _, error in done(error) }) },
             web: { try await self.api.previous() }
         )
         await refreshNowPlaying()
@@ -297,7 +297,7 @@ final class SpotifyRemote: NSObject, ObservableObject {
             albumID: Self.trackID(fromURI: track.album.uri),
             albumName: track.album.name,
             artworkURL: (trackID != nil && trackID == artworkTrackID) ? artworkURL : nil,
-            durationMs: track.duration,
+            durationMs: Int(track.duration),
             isExplicit: false,
             previewURL: nil,
             isPlayable: true
@@ -306,7 +306,7 @@ final class SpotifyRemote: NSObject, ObservableObject {
             track: mapped,
             isPlaying: !playerState.isPaused,
             positionMs: playerState.playbackPosition,
-            durationMs: track.duration,
+            durationMs: Int(track.duration),
             isShuffling: playerState.playbackOptions.isShuffling,
             repeatMode: repeatMode,
             deviceName: "Spotify app",

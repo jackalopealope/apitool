@@ -326,7 +326,11 @@ struct HTMLArticleParser {
     // MARK: - Helpers
 
     private func classSet(_ element: Element) -> Set<String> {
-        (try? element.classNames()) ?? []
+        var result = Set<String>()
+        if let names = try? element.classNames() {
+            for name in names { result.insert(name) }
+        }
+        return result
     }
 
     private func headingAnchor(_ element: Element) -> String? {

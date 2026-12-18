@@ -218,9 +218,9 @@ struct SpotifyHomeView: View {
 
     private var premiumText: String {
         switch remote.isPremium {
-        case true: return "Spotify Premium"
-        case false: return "Spotify Free"
-        case nil: return "Checking account…"
+        case .some(true): return "Spotify Premium"
+        case .some(false): return "Spotify Free"
+        case .none: return "Checking account…"
         }
     }
 
