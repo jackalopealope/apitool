@@ -9,9 +9,10 @@ final class AppRouter: ObservableObject {
     enum Tab {
         static let wiki = 0
         static let youtube = 1
-        static let spotify = 2
-        static let library = 3
-        static let settings = 4
+        static let rule34 = 2
+        static let spotify = 3
+        static let library = 4
+        static let settings = 5
     }
 
     func openSettings() {
