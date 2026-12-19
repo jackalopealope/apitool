@@ -175,6 +175,10 @@ Spotify sign-in uses OAuth with PKCE through **Apple's system auth sheet** (`ASW
 
 ---
 
+## Rule34.xxx tab setup
+
+The Rule34 tab uses the Rule34.xxx DAPI JSON endpoint. Add your numeric user ID and API key under Settings → Rule34.xxx; both are stored in the iOS Keychain. Search tags are submitted explicitly and results are displayed in native SwiftUI views. No embedded browser or WebKit view is used.
+
 ## 7. Project layout
 
 ```
