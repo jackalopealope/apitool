@@ -8,7 +8,6 @@ struct ContentView: View {
     @State private var wikiPath: [Route] = []
     @State private var youtubePath: [YTRoute] = []
     @State private var spotifyPath: [SPRoute] = []
-    @State private var rule34Path: [String] = []
     @State private var libraryPath: [Route] = []
     @State private var libraryYTPath: [YTRoute] = []
     @State private var expiryInfo = ExpiryManager.current()
@@ -34,12 +33,6 @@ struct ContentView: View {
                 }
                 .tabItem { Label("YouTube", systemImage: "play.rectangle") }
                 .tag(AppRouter.Tab.youtube)
-
-                NavigationStack(path: $rule34Path) {
-                    Rule34HomeView()
-                }
-                .tabItem { Label("Rule34", systemImage: "photo.on.rectangle") }
-                .tag(AppRouter.Tab.rule34)
 
                 NavigationStack(path: $spotifyPath) {
                     SpotifyHomeView(path: $spotifyPath)
