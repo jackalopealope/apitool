@@ -32,6 +32,8 @@ targets:
           - altstore
           - youtube
           - spotify
+        UIBackgroundModes:
+          - audio
         CFBundleURLTypes:
           - CFBundleURLName: com.wikinative.browser
             CFBundleURLSchemes:

@@ -18,6 +18,9 @@ struct YouTubeVideoView: View {
     @State private var pendingSeconds: Int?
     @State private var showBrowserWarning = false
     @State private var showFullDescription = false
+    @State private var showPlayer = false
+    @State private var playerStartSeconds = 0
+    @State private var seekRequest: Int?
 
     private var isInWatchLater: Bool {
         watchLater.contains { $0.videoID == summary.id }
@@ -30,8 +33,22 @@ struct YouTubeVideoView: View {
     var body: some View {
         List {
             Section {
-                CachedImageView(urlString: summary.thumbnailURL ?? "", caption: summary.title)
-                    .frame(maxWidth: .infinity)
+                if showPlayer {
+                    YouTubePlayerView(
+                        videoID: summary.id,
+                        startSeconds: playerStartSeconds,
+                        seekRequest: $seekRequest,
+                        onPosition: { seconds in
+                            recordWatch(positionSeconds: seconds)
+                        },
+                        onOpenInApp: { seconds in
+                            requestPlay(seconds: seconds)
+                        }
+                    )
+                } else {
+                    CachedImageView(urlString: summary.thumbnailURL ?? "", caption: summary.title)
+                        .frame(maxWidth: .infinity)
+                }
                 Text(detail?.summary.title ?? summary.title)
                     .font(.headline)
                 HStack(spacing: 8) {
@@ -58,13 +75,21 @@ struct YouTubeVideoView: View {
 
                 HStack(spacing: 12) {
                     Button {
-                        requestPlay(seconds: resumeSeconds)
+                        playInApp(seconds: resumeSeconds)
                     } label: {
-                        Label(resumeSeconds > 0 ? "Resume at \(YTTime.format(seconds: resumeSeconds))" : "Play in YouTube app",
+                        Label(resumeSeconds > 0 ? "Resume at \(YTTime.format(seconds: resumeSeconds))" : "Play",
                               systemImage: "play.fill")
                             .frame(maxWidth: .infinity)
                     }
                     .buttonStyle(.borderedProminent)
+
+                    Button {
+                        requestPlay(seconds: resumeSeconds)
+                    } label: {
+                        Image(systemName: "arrow.up.forward.app")
+                    }
+                    .buttonStyle(.bordered)
+                    .accessibilityLabel("Open in YouTube app")
 
                     Button {
                         toggleWatchLater()
@@ -77,7 +102,7 @@ struct YouTubeVideoView: View {
 
                 if resumeSeconds > 0 {
                     Button("Play from start") {
-                        requestPlay(seconds: 0)
+                        playInApp(seconds: 0)
                     }
                     .font(.subheadline)
                 }
@@ -106,7 +131,7 @@ struct YouTubeVideoView: View {
                     Section(YTChapter.hasProperChapters(detail.chapters) ? "Chapters" : "Timestamps") {
                         ForEach(detail.chapters) { chapter in
                             Button {
-                                requestPlay(seconds: chapter.seconds)
+                                playInApp(seconds: chapter.seconds)
                             } label: {
                                 HStack(spacing: 12) {
                                     Text(chapter.timestampText)
@@ -202,6 +227,16 @@ struct YouTubeVideoView: View {
             }
         } catch {
             errorMessage = error.localizedDescription
+        }
+    }
+
+    private func playInApp(seconds: Int) {
+        recordWatch(positionSeconds: seconds)
+        if showPlayer {
+            seekRequest = seconds
+        } else {
+            playerStartSeconds = seconds
+            showPlayer = true
         }
     }
 
@@ -693,7 +728,7 @@ struct YouTubeHistoryView: View {
                 ContentUnavailableView {
                     Label("No watch history yet", systemImage: "play.rectangle")
                 } description: {
-                    Text("Videos you open in the YouTube app from Wiki Native will appear here.")
+                    Text("Videos you play in Wiki Native will appear here, with your place saved.")
                 }
             } else {
                 List {

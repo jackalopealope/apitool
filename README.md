@@ -2,7 +2,7 @@
 
 A native iOS Wikipedia browser built with SwiftUI. Articles are fetched from Wikipedia's APIs and rendered with native SwiftUI views — text, headings, lists, images, tables, and references are all native UI.
 
-**No web engine anywhere.** The app contains no web view of any kind. Wikipedia links navigate inside the app; non-Wikipedia links warn first (strict mode, on by default) and only ever open in your default browser after you confirm, or get copied to the clipboard. The single exception is Apple's system auth sheet, used only for Spotify sign-in (Spotify requires a web authorization page; the sheet is Apple's, runs outside the app's UI, and is documented in section 6). YouTube and Spotify playback always happen in their official apps — Wiki Native browses and controls, it never plays their streams.
+**No web engine anywhere.** The app contains no web view of any kind. Wikipedia links navigate inside the app; non-Wikipedia links warn first (strict mode, on by default) and only ever open in your default browser after you confirm, or get copied to the clipboard. The single exception is Apple's system auth sheet, used only for Spotify sign-in (Spotify requires a web authorization page; the sheet is Apple's, runs outside the app's UI, and is documented in section 6). Spotify playback happens in the Spotify app — Wiki Native browses and controls it. YouTube videos play natively inside Wiki Native with AVPlayer over direct stream URLs (section 5); the official YouTube app remains one tap away as a fallback.
 
 Features:
 
@@ -12,7 +12,7 @@ Features:
 - Bookmarks (pointers), reading history, and true offline saves (full article snapshot + images stored on the phone, readable with zero network)
 - Signing-expiry countdown with notifications at 48h and 12h before your sideload signature expires
 - Text size, theme, and Wikipedia language edition settings; Dynamic Type and VoiceOver support
-- **YouTube tab** (needs a free YouTube Data API key, section 5): search on submit with quota tracking and caching, video pages with chapters parsed from the description, channel and playlist pages, read-only comments, local Watch Later and watch history, optional device-code sign-in for your subscriptions feed and playlists. Playback hands off to the YouTube app at the right timestamp
+- **YouTube tab** (needs a free YouTube Data API key, section 5): search on submit with quota tracking and caching, video pages with chapters parsed from the description, channel and playlist pages, read-only comments, local Watch Later and watch history with resume positions, optional device-code sign-in for your subscriptions feed and playlists. Videos play in-app with AVPlayer over direct stream URLs resolved through YouTube's internal player API (no web view, no embedded player page); chapters seek in place, and a "YouTube app" button hands off at the current position when you prefer the official app. Note: direct-stream playback is the route third-party clients use and sits outside YouTube's official embed terms — YouTube can change its stream checks over time, in which case some videos may refuse to resolve until the resolver is updated; the app-handoff button always works. Because playback no longer opens the YouTube app, Screen Time limits on the YouTube app do not count in-app viewing
 - **Spotify tab** (needs a free Spotify client ID, section 6): search, your library, playlist/artist/album pages, likes, queue, and full playback control through the Spotify app (App Remote, with Web API fallback), plus a now-playing mini-bar. Signed-out browse mode plays 30-second previews
 - **Wikidata** (Wiki tab → Wikidata): entity search and random entities, full statement lists with resolved labels, tap-through between entities, Commons images and categories, links out to every Wikipedia edition that has the article, and offline entity saves (Library → Entities). Articles with a Wikidata item get an atom button in the toolbar that jumps straight to the entity. No API key needed
 - **Wikimedia Commons** (Wiki tab → Commons): Picture of the Day, featured pictures, random files, and media search in a native grid; file pages show the image, description, author, license, dimensions, and date, with offline saves (Library → Media). No API key needed
@@ -143,7 +143,7 @@ Notes: Wiki Native never sees your Google password. Sign-out in Settings deletes
 
 ### 5.3 Playback behavior
 
-Tapping Play (or a chapter) opens `https://www.youtube.com/watch?v=…&t=…s`, which launches the YouTube app when installed. If YouTube is not installed, the app warns before opening the link in a browser. Wiki Native never extracts streams and has no embedded player, so ads, age gates, and Screen Time counting all behave exactly as in the YouTube app. Watch Later and watch history are stored only on the phone (SwiftData), never synced to your YouTube account.
+Tapping Play starts native in-app playback: Wiki Native resolves direct stream URLs through YouTube's internal player API (trying iOS, Android VR, and TV client profiles in order; HLS first, then progressive, then merged adaptive audio+video) and plays them with AVPlayer — still no web view and no embedded player page. Chapters seek in place, your position is saved every few seconds, and audio continues in the background. The "YouTube app" button hands off to the official app at the current position (`https://www.youtube.com/watch?v=…&t=…s`); if YouTube is not installed, the app warns before opening the link in a browser. Direct-stream playback sits outside YouTube's official embed terms: ads do not play, age-gated or region-locked videos may refuse to resolve (the player then offers the app handoff), and YouTube can change its stream checks over time, which can break resolution until the resolver profiles are updated. In-app viewing does not count against a Screen Time limit on the YouTube app. Watch Later and watch history are stored only on the phone (SwiftData), never synced to your YouTube account.
 
 ---
 
@@ -200,6 +200,9 @@ WikiNative/
     KeychainStore.swift      Keychain wrapper for all API keys and OAuth tokens
     AppRouter.swift          Shared tab selection (setup states → Settings)
     YouTubeAPI.swift         Data API v3 client: disk cache, quota tracking, handoff
+    YouTubeStreamResolver.swift  Innertube direct-stream resolution (HLS/progressive/adaptive)
+    WikidataAPI.swift        Wikidata search + entity client (labels resolved in batches)
+    CommonsAPI.swift         Commons media search, POTD, featured, categories
     YouTubeAuth.swift        Google device-code OAuth (youtube.readonly), token refresh
     SpotifyAuth.swift        Spotify PKCE sign-in (system auth sheet), browse tokens
     SpotifyAPI.swift         Web API client: search, library, player fallback
@@ -207,11 +210,14 @@ WikiNative/
     PreviewPlayer.swift      30-second preview playback (AVPlayer)
   Views/
     ContentView.swift        Tabs (Wiki/YouTube/Spotify/Library/Settings) + mini-bar
-    HomeView.swift           Featured, On This Day, Random, Continue Reading
+    HomeView.swift           Wikipedia/Wikidata/Commons source switcher + home feeds
     SearchView.swift         Live suggestions + search results
-    ArticleView.swift        Reader: TOC, link routing, save/bookmark/share
+    ArticleView.swift        Reader: TOC, link routing, save/bookmark/share, Wikidata jump
     BlockView.swift          Native rendering of every block kind
-    LibraryView.swift        Saved / Bookmarks / History / Watch Later / YT History
+    WikidataViews.swift      Entity search + entity detail (statements, sitelinks, saves)
+    CommonsViews.swift       POTD/featured/search grid + file detail (metadata, saves)
+    YouTubePlayerView.swift  AVPlayer in-app playback with resume + app fallback
+    LibraryView.swift        Saved / Bookmarks / History / Entities / Media / Watch Later / YT History
     SettingsView.swift       Reading, language, YouTube + Spotify keys/sign-in, signing
     CachedImageView.swift    Offline-first image loading
     ExpiryBannerView.swift   Under-48-hours warning banner
@@ -240,6 +246,6 @@ Then run on a simulator or your iPhone from Xcode as usual. The GitHub Actions r
 - Offline saves store the parsed article plus its images in the app sandbox (Documents/SavedImages). They survive signature refreshes and install-over updates; deleting the app deletes them.
 - All API requests send `User-Agent: WikiNative/1.0 ...` per Wikimedia API etiquette.
 - Article text is CC BY-SA; images retain their individual licenses. The share button shares the article's Wikipedia URL.
-- YouTube: no stream extraction, no embedded player, no downloads. Browsing uses the official Data API with your own key; playback is a universal-link handoff to the YouTube app. Watch Later/history never leave the phone.
+- YouTube: no embedded player and no downloads. Browsing uses the official Data API with your own key; playback resolves direct stream URLs through YouTube's internal player API and plays them natively in AVPlayer, with the official-app handoff kept as a fallback. Watch Later/history never leave the phone.
 - Spotify: no in-app streaming. Full playback is controlled in the Spotify app via App Remote/Web API; the only audio Wiki Native plays itself is Spotify's official 30-second preview clips. Spotify's developer terms prohibit commercial streaming integrations — this is a personal sideloaded remote, which is the SDK's intended use.
 - All media keys and tokens are stored in the iOS Keychain (`com.wikinative.browser`). Nothing secret is in the source, UserDefaults, or this README. Sign-out deletes tokens; deleting the app deletes the Keychain items with it.

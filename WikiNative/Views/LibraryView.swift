@@ -327,7 +327,7 @@ struct LibraryView: View {
                 ContentUnavailableView {
                     Label("No watch history yet", systemImage: "play.rectangle")
                 } description: {
-                    Text("Videos you open in the YouTube app from Wiki Native will appear here.")
+                    Text("Videos you play in Wiki Native will appear here, with your place saved.")
                 }
             } else {
                 List {
