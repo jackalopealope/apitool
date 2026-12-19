@@ -69,6 +69,6 @@ struct WikiNativeApp: App {
                     }
                 }
         }
-        .modelContainer(for: [Bookmark.self, HistoryEntry.self, SavedArticle.self, YTWatchLater.self, YTWatchHistory.self])
+        .modelContainer(for: [Bookmark.self, HistoryEntry.self, SavedArticle.self, SavedEntity.self, SavedCommonsFile.self, YTWatchLater.self, YTWatchHistory.self])
     }
 }

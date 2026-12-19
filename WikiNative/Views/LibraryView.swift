@@ -11,6 +11,8 @@ struct LibraryView: View {
     @Query(sort: \HistoryEntry.visitedAt, order: .reverse) private var history: [HistoryEntry]
     @Query(sort: \YTWatchLater.addedAt, order: .reverse) private var watchLater: [YTWatchLater]
     @Query(sort: \YTWatchHistory.watchedAt, order: .reverse) private var ytHistory: [YTWatchHistory]
+    @Query(sort: \SavedEntity.savedAt, order: .reverse) private var savedEntities: [SavedEntity]
+    @Query(sort: \SavedCommonsFile.savedAt, order: .reverse) private var savedMedia: [SavedCommonsFile]
 
     @State private var section: LibrarySection = .saved
     @State private var refreshingID: UUID?
@@ -21,6 +23,8 @@ struct LibraryView: View {
         case saved = "Saved"
         case bookmarks = "Bookmarks"
         case history = "History"
+        case entities = "Entities"
+        case media = "Media"
         case watchLater = "Watch Later"
         case ytHistory = "YT History"
         var id: String { rawValue }
@@ -44,6 +48,10 @@ struct LibraryView: View {
                     bookmarkList
                 case .history:
                     historyList
+                case .entities:
+                    entityList
+                case .media:
+                    mediaList
                 case .watchLater:
                     watchLaterList
                 case .ytHistory:
@@ -196,6 +204,82 @@ struct LibraryView: View {
         }
     }
 
+    private var entityList: some View {
+        Group {
+            if savedEntities.isEmpty {
+                ContentUnavailableView {
+                    Label("No offline entities", systemImage: "atom")
+                } description: {
+                    Text("Open a Wikidata entity and tap the download button to store a full copy on this iPhone. Saved entities read with zero network.")
+                }
+            } else {
+                List {
+                    ForEach(savedEntities) { item in
+                        Button {
+                            if let entity = item.parsedEntity {
+                                path.append(.savedEntity(entity: entity, savedID: item.id))
+                            } else {
+                                errorMessage = "The saved copy of “\(item.label)” is damaged. Delete it and save again."
+                            }
+                        } label: {
+                            VStack(alignment: .leading, spacing: 4) {
+                                HStack(spacing: 6) {
+                                    Text(item.label)
+                                        .font(.headline)
+                                        .foregroundStyle(.primary)
+                                    Text(item.entityID)
+                                        .font(.caption.monospaced())
+                                        .foregroundStyle(.secondary)
+                                }
+                                Text("Saved \(item.savedDateText) · \(item.sizeText)")
+                                    .font(.caption)
+                                    .foregroundStyle(.secondary)
+                            }
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                        }
+                    }
+                    .onDelete(perform: deleteEntities)
+                }
+            }
+        }
+    }
+
+    private var mediaList: some View {
+        Group {
+            if savedMedia.isEmpty {
+                ContentUnavailableView {
+                    Label("No offline media", systemImage: "photo.on.rectangle.angled")
+                } description: {
+                    Text("Open a Commons file and tap the download button to store it on this iPhone. Saved media opens with zero network.")
+                }
+            } else {
+                List {
+                    ForEach(savedMedia) { item in
+                        Button {
+                            if let file = item.parsedFile {
+                                path.append(.savedCommons(file: file, savedID: item.id))
+                            } else {
+                                errorMessage = "The saved copy of “\(item.title)” is damaged. Delete it and save again."
+                            }
+                        } label: {
+                            VStack(alignment: .leading, spacing: 4) {
+                                Text(item.parsedFile?.displayTitle ?? item.title)
+                                    .font(.headline)
+                                    .foregroundStyle(.primary)
+                                    .lineLimit(2)
+                                Text("Saved \(item.savedDateText) · \(item.sizeText)")
+                                    .font(.caption)
+                                    .foregroundStyle(.secondary)
+                            }
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                        }
+                    }
+                    .onDelete(perform: deleteMedia)
+                }
+            }
+        }
+    }
+
     private var watchLaterList: some View {
         Group {
             if watchLater.isEmpty {
@@ -276,6 +360,24 @@ struct LibraryView: View {
                 }
             }
         }
+    }
+
+    private func deleteEntities(at offsets: IndexSet) {
+        for index in offsets {
+            let item = savedEntities[index]
+            Task { await ImageCache.shared.deleteSavedImages(savedID: item.id) }
+            modelContext.delete(item)
+        }
+        try? modelContext.save()
+    }
+
+    private func deleteMedia(at offsets: IndexSet) {
+        for index in offsets {
+            let item = savedMedia[index]
+            Task { await ImageCache.shared.deleteSavedImages(savedID: item.id) }
+            modelContext.delete(item)
+        }
+        try? modelContext.save()
     }
 
     private func deleteWatchLater(at offsets: IndexSet) {

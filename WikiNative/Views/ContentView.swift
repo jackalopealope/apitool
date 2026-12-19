@@ -84,6 +84,14 @@ extension View {
                 ArticleView(article: article, savedID: savedID, path: path)
             case .search:
                 SearchView(path: path)
+            case .entity(let id):
+                EntityDetailView(entityID: id, path: path)
+            case .savedEntity(let entity, let savedID):
+                EntityDetailView(entity: entity, savedID: savedID, path: path)
+            case .commonsFile(let file):
+                CommonsFileDetailView(file: file, path: path)
+            case .savedCommons(let file, let savedID):
+                CommonsFileDetailView(file: file, savedID: savedID, path: path)
             }
         }
     }

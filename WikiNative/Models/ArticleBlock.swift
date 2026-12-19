@@ -72,6 +72,8 @@ struct ParsedArticle: Codable, Hashable {
     var leadImageURL: String?
     var isDisambiguation: Bool
     var sourceURL: String
+    /// Wikidata item ID (Q…) for this article, when the page has one.
+    var wikidataID: String? = nil
 
     var imageURLs: [String] {
         var seen = Set<String>()

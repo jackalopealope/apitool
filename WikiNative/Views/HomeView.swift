@@ -13,8 +13,59 @@ struct HomeView: View {
     @State private var isLoadingFeed = false
     @State private var isLoadingRandom = false
     @State private var actionError: String?
+    @State private var source: WikiSource = .wikipedia
+
+    enum WikiSource: String, CaseIterable, Identifiable {
+        case wikipedia = "Wikipedia"
+        case wikidata = "Wikidata"
+        case commons = "Commons"
+        var id: String { rawValue }
+    }
 
     var body: some View {
+        VStack(spacing: 0) {
+            Picker("Source", selection: $source) {
+                ForEach(WikiSource.allCases) { item in
+                    Text(item.rawValue).tag(item)
+                }
+            }
+            .pickerStyle(.segmented)
+            .padding([.horizontal, .top])
+            .padding(.bottom, 8)
+
+            switch source {
+            case .wikipedia:
+                wikipediaHome
+            case .wikidata:
+                WikidataHomeView(path: $path)
+            case .commons:
+                CommonsHomeView(path: $path)
+            }
+        }
+        .navigationTitle(source == .wikipedia ? "Wiki Native" : source.rawValue)
+        .toolbar {
+            if source == .wikipedia {
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button {
+                        path.append(.search)
+                    } label: {
+                        Image(systemName: "magnifyingglass")
+                    }
+                    .accessibilityLabel("Search Wikipedia")
+                }
+            }
+        }
+        .alert("Something went wrong", isPresented: Binding(
+            get: { actionError != nil },
+            set: { if !$0 { actionError = nil } }
+        )) {
+            Button("OK", role: .cancel) {}
+        } message: {
+            Text(actionError ?? "")
+        }
+    }
+
+    private var wikipediaHome: some View {
         List {
             Section {
                 Button {
@@ -137,30 +188,11 @@ struct HomeView: View {
                 }
             }
         }
-        .navigationTitle("Wiki Native")
-        .toolbar {
-            ToolbarItem(placement: .topBarTrailing) {
-                Button {
-                    path.append(.search)
-                } label: {
-                    Image(systemName: "magnifyingglass")
-                }
-                .accessibilityLabel("Search Wikipedia")
-            }
-        }
         .refreshable {
             await loadFeed()
         }
         .task(id: language) {
             await loadFeed()
-        }
-        .alert("Something went wrong", isPresented: Binding(
-            get: { actionError != nil },
-            set: { if !$0 { actionError = nil } }
-        )) {
-            Button("OK", role: .cancel) {}
-        } message: {
-            Text(actionError ?? "")
         }
     }
 

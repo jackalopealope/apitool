@@ -139,6 +139,14 @@ struct ArticleView: View {
                 .disabled(article == nil || isSaving)
                 .accessibilityLabel(existingSave == nil ? "Save article offline" : "Refresh offline save")
             }
+            if let article, let wikidataID = article.wikidataID {
+                Button {
+                    path.append(.entity(id: wikidataID))
+                } label: {
+                    Image(systemName: "atom")
+                }
+                .accessibilityLabel("Open Wikidata entity \(wikidataID)")
+            }
             if let article, let url = URL(string: article.sourceURL) {
                 ShareLink(item: url) {
                     Image(systemName: "square.and.arrow.up")

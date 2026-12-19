@@ -146,13 +146,15 @@ final class WikipediaAPI {
                 level: Int(dto.level ?? "2") ?? 2
             )
         }.filter { !$0.anchor.isEmpty }
-        return try parser.parse(
+        var article = try parser.parse(
             html: html,
             title: parse.title ?? title,
             language: language,
             sections: sections,
             isDisambiguation: isDisambiguation
         )
+        article.wikidataID = parse.pageprops?.wikibaseItem
+        return article
     }
 
     // MARK: - Random and feed
@@ -253,9 +255,11 @@ private struct SectionDTO: Decodable {
 private struct PagePropsDTO: Decodable {
     var disambiguation: String?
     var pageImageFree: String?
+    var wikibaseItem: String?
 
     enum CodingKeys: String, CodingKey {
         case disambiguation
         case pageImageFree = "page_image_free"
+        case wikibaseItem = "wikibase_item"
     }
 }

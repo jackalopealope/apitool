@@ -14,8 +14,10 @@ Features:
 - Text size, theme, and Wikipedia language edition settings; Dynamic Type and VoiceOver support
 - **YouTube tab** (needs a free YouTube Data API key, section 5): search on submit with quota tracking and caching, video pages with chapters parsed from the description, channel and playlist pages, read-only comments, local Watch Later and watch history, optional device-code sign-in for your subscriptions feed and playlists. Playback hands off to the YouTube app at the right timestamp
 - **Spotify tab** (needs a free Spotify client ID, section 6): search, your library, playlist/artist/album pages, likes, queue, and full playback control through the Spotify app (App Remote, with Web API fallback), plus a now-playing mini-bar. Signed-out browse mode plays 30-second previews
+- **Wikidata** (Wiki tab → Wikidata): entity search and random entities, full statement lists with resolved labels, tap-through between entities, Commons images and categories, links out to every Wikipedia edition that has the article, and offline entity saves (Library → Entities). Articles with a Wikidata item get an atom button in the toolbar that jumps straight to the entity. No API key needed
+- **Wikimedia Commons** (Wiki tab → Commons): Picture of the Day, featured pictures, random files, and media search in a native grid; file pages show the image, description, author, license, dimensions, and date, with offline saves (Library → Media). No API key needed
 
-Requirements: iOS 17.4 or later. Bundle ID: `com.wikinative.app`.
+Requirements: iOS 17.4 or later. Bundle ID: `com.wikinative.browser`.
 
 ---
 

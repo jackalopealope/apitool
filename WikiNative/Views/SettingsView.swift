@@ -236,8 +236,8 @@ struct SettingsView: View {
             }
 
             Section("About") {
-                LabeledContent("App", value: "Wiki Native 1.0")
-                LabeledContent("Bundle ID", value: "com.wikinative.app")
+                LabeledContent("App", value: "Wiki Native 1.1")
+                LabeledContent("Bundle ID", value: "com.wikinative.browser")
                 Text("Articles are fetched from Wikipedia's APIs and rendered with native SwiftUI views. This app contains no web view and no browser engine; the single exception is Apple's system auth sheet, used only for Spotify sign-in. YouTube playback opens in the YouTube app and Spotify playback happens in the Spotify app. Article text is available under CC BY-SA; images keep their own licenses.")
                     .font(.footnote)
                     .foregroundStyle(.secondary)

@@ -68,6 +68,18 @@ actor ImageCache {
         return total
     }
 
+    /// Downloads one image into the saved folder for `savedID`.
+    /// Returns bytes written (0 on failure).
+    func saveImage(urlString: String, savedID: UUID) async -> Int {
+        guard let data = try? await data(for: urlString) else { return 0 }
+        let destination = savedDirectory(savedID: savedID)
+            .appendingPathComponent(Self.fileName(for: urlString))
+        if (try? data.write(to: destination, options: .atomic)) != nil {
+            return data.count
+        }
+        return 0
+    }
+
     func savedData(for urlString: String, savedID: UUID) -> Data? {
         let fileURL = savedDirectory(savedID: savedID)
             .appendingPathComponent(Self.fileName(for: urlString))
