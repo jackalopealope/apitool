@@ -22,6 +22,7 @@ enum KeychainStore {
         case spotifyTokenExpiry = "spotify.tokenExpiry"
         case spotifyBrowseToken = "spotify.browseToken"
         case spotifyBrowseTokenExpiry = "spotify.browseTokenExpiry"
+        case spotifyGrantedScopes = "spotify.grantedScopes"
     }
 
     static func set(_ value: String?, for key: Key) {

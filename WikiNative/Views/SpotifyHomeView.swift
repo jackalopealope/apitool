@@ -180,6 +180,15 @@ struct SpotifyHomeView: View {
                         .font(.footnote)
                         .foregroundStyle(.secondary)
                 }
+                if !auth.hasCurrentScopes {
+                    Text("Spotify permissions changed in this update. Re-authorize once so followed artists and likes load again.")
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
+                    Button("Re-authorize Spotify") {
+                        auth.signIn()
+                    }
+                    .font(.subheadline)
+                }
                 HStack {
                     Button("Queue") {
                         path.append(.queue)
@@ -241,12 +250,12 @@ struct SpotifyHomeView: View {
                     .foregroundStyle(.orange)
             case .failed:
                 Button("Reconnect") {
-                    Task { await remote.connect() }
+                    Task { await remote.connect(userInitiated: true) }
                 }
                 .font(.caption)
             case .notConnected:
                 Button("Connect") {
-                    Task { await remote.connect() }
+                    Task { await remote.connect(userInitiated: true) }
                 }
                 .font(.caption)
             }
@@ -387,18 +396,18 @@ struct SpotifyHomeView: View {
     private func loadLibrary() async {
         isLoadingLibrary = true
         defer { isLoadingLibrary = false }
-        do {
-            async let fetchedPlaylists = remote.api.myPlaylists()
-            async let fetchedAlbums = remote.api.savedAlbums()
-            async let fetchedArtists = remote.api.followedArtists()
-            async let fetchedRecent = remote.api.recentlyPlayed()
-            playlists = try await fetchedPlaylists
-            albums = try await fetchedAlbums
-            artists = try await fetchedArtists
-            recent = (try? await fetchedRecent) ?? []
-            await refreshLiked(for: recent)
-        } catch {
-            errorMessage = error.localizedDescription
+        // Each section loads independently: one failing call (e.g. a
+        // missing scope on followed artists) must not blank the rest.
+        var firstError: Error?
+        do { playlists = try await remote.api.myPlaylists() } catch { firstError = error }
+        do { albums = try await remote.api.savedAlbums() } catch { firstError = firstError ?? error }
+        do { artists = try await remote.api.followedArtists() } catch { firstError = firstError ?? error }
+        recent = (try? await remote.api.recentlyPlayed()) ?? recent
+        await refreshLiked(for: recent)
+        if playlists.isEmpty && albums.isEmpty && artists.isEmpty, let firstError {
+            errorMessage = firstError.localizedDescription
+        } else {
+            errorMessage = nil
         }
     }
 

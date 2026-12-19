@@ -164,7 +164,7 @@ struct SettingsView: View {
                     mediaSaveMessage = "Spotify keys saved to Keychain."
                     Task {
                         if spotifyAuth.isSignedIn {
-                            await spotifyRemote.connect()
+                            await spotifyRemote.connect(userInitiated: true)
                         }
                     }
                 }
@@ -174,7 +174,12 @@ struct SettingsView: View {
                     LabeledContent("Plan", value: spotifyRemote.isPremium == true ? "Premium" : (spotifyRemote.isPremium == false ? "Free" : "Checking…"))
                     LabeledContent("Spotify app", value: connectionText)
                     Button("Reconnect to Spotify app") {
-                        Task { await spotifyRemote.connect() }
+                        Task { await spotifyRemote.connect(userInitiated: true) }
+                    }
+                    if !spotifyAuth.hasCurrentScopes {
+                        Button("Re-authorize Spotify (new permissions)") {
+                            spotifyAuth.signIn()
+                        }
                     }
                     Button("Sign out of Spotify", role: .destructive) {
                         spotifyAuth.signOut()

@@ -253,7 +253,7 @@ struct SpotifyArtistView: View {
                 }
             } else {
                 if !topTracks.isEmpty {
-                    Section("Top tracks") {
+                    Section("Popular tracks") {
                         ForEach(topTracks) { track in
                             SPTrackRow(track: track, likedIDs: $likedIDs, path: $path)
                         }
@@ -283,19 +283,17 @@ struct SpotifyArtistView: View {
         guard topTracks.isEmpty && albums.isEmpty else { return }
         isLoading = true
         defer { isLoading = false }
-        do {
-            async let fetchedArtist = remote.api.artist(id: artist.id)
-            async let fetchedTop = remote.api.artistTopTracks(id: artist.id)
-            async let fetchedAlbums = remote.api.artistAlbums(id: artist.id)
-            loadedArtist = try await fetchedArtist
-            topTracks = try await fetchedTop
-            albums = try await fetchedAlbums
+        var firstError: Error?
+        do { loadedArtist = try await remote.api.artist(id: artist.id) } catch { firstError = error }
+        do { topTracks = try await remote.api.artistTopTracks(id: artist.id) } catch { firstError = firstError ?? error }
+        do { albums = try await remote.api.artistAlbums(id: artist.id) } catch { firstError = firstError ?? error }
+        if topTracks.isEmpty && albums.isEmpty, let firstError {
+            errorMessage = firstError.localizedDescription
+        } else {
             errorMessage = nil
-            if auth.isSignedIn, let saved = try? await remote.api.savedTrackIDs(ids: topTracks.map(\.id)) {
-                likedIDs = saved
-            }
-        } catch {
-            errorMessage = error.localizedDescription
+        }
+        if auth.isSignedIn, let saved = try? await remote.api.savedTrackIDs(ids: topTracks.map(\.id)) {
+            likedIDs = saved
         }
     }
 }
@@ -646,7 +644,7 @@ struct SpotifyNowPlayingView: View {
                 }
                 if !remote.isConnected && auth.isSignedIn {
                     Button("Connect to Spotify app") {
-                        Task { await remote.connect() }
+                        Task { await remote.connect(userInitiated: true) }
                     }
                     .font(.subheadline)
                 }

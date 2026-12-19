@@ -111,9 +111,12 @@ struct SPQueue {
 struct SPUser {
     var id: String
     var displayName: String
-    var product: String
+    // Spotify removed `product` from the user profile in Feb 2026, so
+    // Premium status is unknown (nil) unless an older response carries it.
+    // App Remote capabilities are the reliable source now.
+    var product: String?
 
-    var isPremium: Bool { product == "premium" }
+    var isPremium: Bool? { product.map { $0 == "premium" } }
 }
 
 // MARK: - API wire models (Spotify Web API)
@@ -122,6 +125,25 @@ struct SPPage<Item: Decodable>: Decodable {
     var items: [Item]
     var next: String?
     var total: Int?
+
+    private struct Failable<Value: Decodable>: Decodable {
+        var value: Value?
+        init(from decoder: Decoder) throws {
+            value = try? Value(from: decoder)
+        }
+    }
+
+    enum CodingKeys: String, CodingKey { case items, next, total }
+
+    init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        // Lossy: one malformed row (episode, local file, null) must not
+        // fail the whole page.
+        let wrapped = try container.decodeIfPresent([Failable<Item>].self, forKey: .items) ?? []
+        items = wrapped.compactMap(\.value)
+        next = try container.decodeIfPresent(String.self, forKey: .next)
+        total = try container.decodeIfPresent(Int.self, forKey: .total)
+    }
 }
 
 struct SPSearchResponse: Decodable {
@@ -158,16 +180,34 @@ struct SPTrackItem: Decodable {
     var explicit: Bool
     var previewUrl: String?
     var isPlayable: Bool?
+    var type: String?
 
     enum CodingKeys: String, CodingKey {
-        case id, uri, name, artists, album, explicit
+        case id, uri, name, artists, album, explicit, type
         case durationMs = "duration_ms"
         case previewUrl = "preview_url"
         case isPlayable = "is_playable"
     }
 
+    // Resilient decode: playlist rows can hold episodes, local files, or
+    // tracks with fields trimmed by Spotify's Feb 2026 changes. Missing
+    // fields become defaults instead of failing the whole response.
+    init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        id = try container.decodeIfPresent(String.self, forKey: .id)
+        uri = try container.decodeIfPresent(String.self, forKey: .uri) ?? ""
+        name = try container.decodeIfPresent(String.self, forKey: .name) ?? ""
+        artists = try container.decodeIfPresent([SPSimpleArtist].self, forKey: .artists) ?? []
+        album = try container.decodeIfPresent(Album.self, forKey: .album)
+        durationMs = try container.decodeIfPresent(Int.self, forKey: .durationMs) ?? 0
+        explicit = try container.decodeIfPresent(Bool.self, forKey: .explicit) ?? false
+        previewUrl = try container.decodeIfPresent(String.self, forKey: .previewUrl)
+        isPlayable = try container.decodeIfPresent(Bool.self, forKey: .isPlayable)
+        type = try container.decodeIfPresent(String.self, forKey: .type)
+    }
+
     var track: SPTrack? {
-        guard let id else { return nil }
+        guard let id, type != "episode" else { return nil }
         return SPTrack(
             id: id,
             uri: uri,
@@ -190,8 +230,23 @@ struct SPPlaylistTrackItem: Decodable {
     var addedAt: String?
 
     enum CodingKeys: String, CodingKey {
-        case track
+        case track, item
         case addedAt = "added_at"
+    }
+
+    init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        addedAt = try container.decodeIfPresent(String.self, forKey: .addedAt)
+        // Feb 2026: the track object moved from `track` to `item`, and
+        // `track` now survives as a boolean flag. Try `item` first, then
+        // a tolerant `track` decode that ignores the boolean form.
+        if let item = try? container.decodeIfPresent(SPTrackItem.self, forKey: .item) {
+            track = item
+        } else if let legacy = try? container.decodeIfPresent(SPTrackItem.self, forKey: .track) {
+            track = legacy
+        } else {
+            track = nil
+        }
     }
 }
 
@@ -274,7 +329,10 @@ struct SPArtistItem: Decodable {
 }
 
 struct SPPlaylistItem: Decodable {
-    struct Owner: Decodable { var displayName: String? }
+    struct Owner: Decodable {
+        var displayName: String?
+        enum CodingKeys: String, CodingKey { case displayName = "display_name" }
+    }
     struct TracksRef: Decodable { var total: Int? }
     var id: String
     var uri: String
@@ -282,7 +340,13 @@ struct SPPlaylistItem: Decodable {
     var description: String?
     var images: [SPImage]?
     var owner: Owner?
+    // Feb 2026 renamed the summary object from `tracks` to `items`.
     var tracks: TracksRef?
+    var items: TracksRef?
+
+    enum CodingKeys: String, CodingKey {
+        case id, uri, name, description, images, owner, tracks, items
+    }
 
     var playlist: SPPlaylist {
         SPPlaylist(
@@ -291,18 +355,38 @@ struct SPPlaylistItem: Decodable {
             name: name,
             ownerName: owner?.displayName ?? "",
             artworkURL: images?.first?.url,
-            trackCount: tracks?.total,
+            trackCount: (items ?? tracks)?.total,
             description: description ?? ""
         )
     }
 }
 
 struct SPPlaylistDetail: Decodable {
-    struct Owner: Decodable { var displayName: String? }
+    struct Owner: Decodable {
+        var displayName: String?
+        enum CodingKeys: String, CodingKey { case displayName = "display_name" }
+    }
     struct TracksPage: Decodable {
         var items: [SPPlaylistTrackItem]
         var next: String?
         var total: Int?
+
+        private struct Failable: Decodable {
+            var value: SPPlaylistTrackItem?
+            init(from decoder: Decoder) throws {
+                value = try? SPPlaylistTrackItem(from: decoder)
+            }
+        }
+
+        enum CodingKeys: String, CodingKey { case items, next, total }
+
+        init(from decoder: Decoder) throws {
+            let container = try decoder.container(keyedBy: CodingKeys.self)
+            let wrapped = try container.decodeIfPresent([Failable].self, forKey: .items) ?? []
+            items = wrapped.compactMap(\.value)
+            next = try container.decodeIfPresent(String.self, forKey: .next)
+            total = try container.decodeIfPresent(Int.self, forKey: .total)
+        }
     }
     var id: String
     var uri: String
@@ -310,7 +394,17 @@ struct SPPlaylistDetail: Decodable {
     var description: String?
     var images: [SPImage]?
     var owner: Owner?
-    var tracks: TracksPage
+    // Feb 2026: `tracks` renamed to `items`, and playlists the user does
+    // not own return metadata only (no items page at all).
+    var tracks: TracksPage?
+    var items: TracksPage?
+
+    enum CodingKeys: String, CodingKey {
+        case id, uri, name, description, images, owner, tracks, items
+    }
+
+    var page: TracksPage? { items ?? tracks }
+    var trackItems: [SPPlaylistTrackItem] { page?.items ?? [] }
 
     var playlist: SPPlaylist {
         SPPlaylist(
@@ -319,7 +413,7 @@ struct SPPlaylistDetail: Decodable {
             name: name,
             ownerName: owner?.displayName ?? "",
             artworkURL: images?.first?.url,
-            trackCount: tracks.total,
+            trackCount: page?.total,
             description: description ?? ""
         )
     }
@@ -336,7 +430,7 @@ struct SPUserItem: Decodable {
     }
 
     var user: SPUser {
-        SPUser(id: id, displayName: displayName ?? id, product: product ?? "free")
+        SPUser(id: id, displayName: displayName ?? id, product: product)
     }
 }
 

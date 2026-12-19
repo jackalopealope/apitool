@@ -1,6 +1,7 @@
 import SwiftUI
 import AVKit
 import AVFoundation
+import Combine
 
 /// In-app YouTube playback with AVPlayer over direct stream URLs.
 /// No web view and no embedded player page — the stream resolver
@@ -18,6 +19,8 @@ struct YouTubePlayerView: View {
     @State private var isLoading = true
     @State private var loadToken = 0
     @State private var timeObserver: Any?
+    @State private var failureObserver: NSObjectProtocol?
+    @State private var retriedAfterFailure = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
@@ -37,6 +40,8 @@ struct YouTubePlayerView: View {
                         HStack(spacing: 12) {
                             Button("Retry") {
                                 self.errorMessage = nil
+                                retriedAfterFailure = false
+                                YouTubeStreamResolver.shared.invalidate(videoID: videoID)
                                 loadToken += 1
                             }
                             .buttonStyle(.borderedProminent)
@@ -93,6 +98,10 @@ struct YouTubePlayerView: View {
                 player.removeTimeObserver(timeObserver)
             }
             timeObserver = nil
+            if let failureObserver {
+                NotificationCenter.default.removeObserver(failureObserver)
+            }
+            failureObserver = nil
         }
     }
 
@@ -131,8 +140,48 @@ struct YouTubePlayerView: View {
             }
             newPlayer.play()
             installTimeObserver(on: newPlayer)
+            installFailureObserver(on: item)
         } catch {
             errorMessage = error.localizedDescription
+        }
+    }
+
+    /// A stream URL can die between resolution and playback (403 from
+    /// googlevideo). Drop the cache and re-resolve once before giving up.
+    private func installFailureObserver(on item: AVPlayerItem) {
+        if let failureObserver {
+            NotificationCenter.default.removeObserver(failureObserver)
+        }
+        failureObserver = NotificationCenter.default.addObserver(
+            forName: AVPlayerItemFailedToPlayToEndTimeNotification,
+            object: item,
+            queue: .main
+        ) { _ in
+            handlePlaybackFailure()
+        }
+        Task {
+            for await status in item.publisher(for: \.status).values {
+                if status == .failed {
+                    handlePlaybackFailure()
+                    break
+                }
+                if status == .readyToPlay { break }
+            }
+        }
+    }
+
+    private func handlePlaybackFailure() {
+        guard player != nil else { return }
+        if !retriedAfterFailure {
+            retriedAfterFailure = true
+            player?.pause()
+            player = nil
+            YouTubeStreamResolver.shared.invalidate(videoID: videoID)
+            loadToken += 1
+        } else {
+            player?.pause()
+            player = nil
+            errorMessage = "Playback failed. YouTube may be refusing third-party streams right now — try Retry or open it in the YouTube app."
         }
     }
 
@@ -152,12 +201,17 @@ struct YouTubePlayerView: View {
     }
 
     private func makePlayerItem(for stream: YTStream) async throws -> AVPlayerItem {
+        // googlevideo binds stream URLs to the resolving client's
+        // User-Agent; AVFoundation must fetch under the same identity.
+        let options: [String: Any] = [
+            AVURLAssetHTTPHeaderFieldsKey: ["User-Agent": stream.userAgent]
+        ]
         switch stream {
-        case .hls(let url), .progressive(let url, _):
-            return AVPlayerItem(url: url)
-        case .adaptive(let videoURL, let audioURL, _):
-            let videoAsset = AVURLAsset(url: videoURL)
-            let audioAsset = AVURLAsset(url: audioURL)
+        case .hls(let url, _), .progressive(let url, _, _):
+            return AVPlayerItem(asset: AVURLAsset(url: url, options: options))
+        case .adaptive(let videoURL, let audioURL, _, _):
+            let videoAsset = AVURLAsset(url: videoURL, options: options)
+            let audioAsset = AVURLAsset(url: audioURL, options: options)
             let composition = AVMutableComposition()
             let duration = try await videoAsset.load(.duration)
             let range = CMTimeRange(start: .zero, duration: duration)

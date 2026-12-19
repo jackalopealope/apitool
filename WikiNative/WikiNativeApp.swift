@@ -27,6 +27,9 @@ struct WikiNativeApp: App {
                 .environmentObject(spotifyAuth)
                 .environmentObject(spotifyRemote)
                 .environmentObject(previewPlayer)
+                .onOpenURL { url in
+                    spotifyRemote.handleOpenURL(url)
+                }
                 .task {
                     ExpiryManager.scheduleNotifications()
                     let auth = youTubeAuth

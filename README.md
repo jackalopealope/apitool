@@ -249,3 +249,9 @@ Then run on a simulator or your iPhone from Xcode as usual. The GitHub Actions r
 - YouTube: no embedded player and no downloads. Browsing uses the official Data API with your own key; playback resolves direct stream URLs through YouTube's internal player API and plays them natively in AVPlayer, with the official-app handoff kept as a fallback. Watch Later/history never leave the phone.
 - Spotify: no in-app streaming. Full playback is controlled in the Spotify app via App Remote/Web API; the only audio Wiki Native plays itself is Spotify's official 30-second preview clips. Spotify's developer terms prohibit commercial streaming integrations — this is a personal sideloaded remote, which is the SDK's intended use.
 - All media keys and tokens are stored in the iOS Keychain (`com.wikinative.browser`). Nothing secret is in the source, UserDefaults, or this README. Sign-out deletes tokens; deleting the app deletes the Keychain items with it.
+
+### 1.2 (Dec 19, 2026)
+
+- Spotify: migrated to the February 2026 Web API (playlist `items`, unified `/me/library`, search limit 10, artist top-tracks replaced by search). Added the missing `user-follow-read` scope — after updating, tap **Re-authorize Spotify** once so the new permission is granted. Library sections now load independently, and Free accounts open tracks in the Spotify app instead of hitting a Premium error. App Remote Reconnect wakes Spotify via authorize-and-play when it is suspended.
+- YouTube: stream resolution now leads with the VISIONOS and IOS_PRODUCER clients (direct URLs, no proof-of-origin token), sends the resolving client's User-Agent to googlevideo, probes each stream before playback, and re-resolves once if playback fails.
+- App icon: neon green `>_` on black with retro terminal scanlines. The PNG is generated at build time from `icon-1024.png.b64` (the push route is text-only).

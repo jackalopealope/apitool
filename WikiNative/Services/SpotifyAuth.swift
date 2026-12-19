@@ -29,8 +29,18 @@ final class SpotifyAuth: NSObject, ObservableObject {
         "playlist-read-collaborative",
         "user-library-read",
         "user-library-modify",
+        "user-follow-read",
         "user-read-private"
     ]
+
+    /// True when the stored grant covers every scope this build needs.
+    /// Tokens granted before user-follow-read was added report false so
+    /// the UI can offer a one-tap re-authorize instead of a raw 403.
+    var hasCurrentScopes: Bool {
+        guard let granted = KeychainStore.get(.spotifyGrantedScopes) else { return false }
+        let grantedSet = Set(granted.split(separator: " ").map(String.init))
+        return Set(Self.scopes).isSubset(of: grantedSet)
+    }
 
     private var authSession: ASWebAuthenticationSession?
 
@@ -74,6 +84,7 @@ final class SpotifyAuth: NSObject, ObservableObject {
             URLQueryItem(name: "code_challenge_method", value: "S256"),
             URLQueryItem(name: "code_challenge", value: challenge),
             URLQueryItem(name: "scope", value: Self.scopes.joined(separator: " ")),
+            URLQueryItem(name: "show_dialog", value: "true"),
             URLQueryItem(name: "state", value: state)
         ]
         guard let url = components.url else { return }
@@ -142,6 +153,9 @@ final class SpotifyAuth: NSObject, ObservableObject {
         if let refresh = token.refreshToken {
             KeychainStore.set(refresh, for: .spotifyRefreshToken)
         }
+        if let scope = token.scope {
+            KeychainStore.set(scope, for: .spotifyGrantedScopes)
+        }
     }
 
     /// User access token for Web API + App Remote. Refreshes when needed.
@@ -204,6 +218,7 @@ final class SpotifyAuth: NSObject, ObservableObject {
         KeychainStore.delete(.spotifyAccessToken)
         KeychainStore.delete(.spotifyRefreshToken)
         KeychainStore.delete(.spotifyTokenExpiry)
+        KeychainStore.delete(.spotifyGrantedScopes)
         currentUser = nil
         refreshSignedInState()
     }

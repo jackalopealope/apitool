@@ -27,6 +27,8 @@ final class SpotifyRemote: NSObject, ObservableObject {
 
     private var appRemote: SPTAppRemote?
     private var configuredClientID: String?
+    private var lastConnectUserInitiated = false
+    private var triedAuthorizeAndPlay = false
     private var pollingTask: Task<Void, Never>?
     private var artworkTrackID: String?
     private var artworkURL: String?
@@ -54,11 +56,17 @@ final class SpotifyRemote: NSObject, ObservableObject {
         }
         if let user = try? await api.currentUser() {
             auth.setCurrentUser(user)
-            isPremium = user.isPremium
+            // `product` is gone from the profile response; only overwrite
+            // Premium status when the response actually carries it.
+            if let premium = user.isPremium {
+                isPremium = premium
+            }
         }
     }
 
-    func connect() async {
+    func connect(userInitiated: Bool = false) async {
+        lastConnectUserInitiated = userInitiated
+        if userInitiated { triedAuthorizeAndPlay = false }
         guard Self.isSpotifyInstalled else {
             connectionState = .notInstalled
             return
@@ -86,6 +94,19 @@ final class SpotifyRemote: NSObject, ObservableObject {
         appRemote?.connectionParameters.accessToken = token
         connectionState = .connecting
         appRemote?.connect()
+    }
+
+    /// Handles the Spotify app's return from authorizeAndPlayURI: the
+    /// redirect carries an access token for App Remote.
+    func handleOpenURL(_ url: URL) {
+        guard let appRemote,
+              let parameters = appRemote.authorizationParameters(from: url),
+              let token = parameters[SPTAppRemoteAccessTokenKey] as? String else {
+            return
+        }
+        appRemote.connectionParameters.accessToken = token
+        connectionState = .connecting
+        appRemote.connect()
     }
 
     func disconnect() {
@@ -144,7 +165,19 @@ final class SpotifyRemote: NSObject, ObservableObject {
 
     // MARK: - Commands
 
+    /// Free accounts cannot be remote-controlled on demand; hand the
+    /// track to the Spotify app itself instead of surfacing a 403.
+    private func openInSpotifyApp(uri: String) {
+        if let url = URL(string: uri) {
+            UIApplication.shared.open(url)
+        }
+    }
+
     func play(track: SPTrack, contextURI: String? = nil) async {
+        if isPremium == false {
+            openInSpotifyApp(uri: contextURI ?? track.uri)
+            return
+        }
         await runCommand(
             remote: { remote, done in
                 if let contextURI {
@@ -166,6 +199,10 @@ final class SpotifyRemote: NSObject, ObservableObject {
     }
 
     func playContext(uri: String) async {
+        if isPremium == false {
+            openInSpotifyApp(uri: uri)
+            return
+        }
         await runCommand(
             remote: { remote, done in
                 remote.playerAPI?.play(uri) { _, error in done(error) }
@@ -356,7 +393,16 @@ extension SpotifyRemote: SPTAppRemoteDelegate {
 
     nonisolated func appRemote(_ appRemote: SPTAppRemote, didFailConnectionAttemptWithError error: Error?) {
         Task { @MainActor in
-            connectionState = .failed(error?.localizedDescription ?? "Could not connect to the Spotify app.")
+            // connect() can only attach to an already-running Spotify.
+            // When the user tapped Reconnect, wake Spotify through the
+            // SDK's authorize-and-play handoff once, then reconnect.
+            if lastConnectUserInitiated, !triedAuthorizeAndPlay {
+                triedAuthorizeAndPlay = true
+                connectionState = .connecting
+                appRemote.authorizeAndPlayURI("")
+                return
+            }
+            connectionState = .failed(error?.localizedDescription ?? "Could not connect to the Spotify app. Open Spotify, play something once, then tap Reconnect.")
             startPolling()
         }
     }

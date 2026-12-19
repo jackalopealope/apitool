@@ -4,6 +4,7 @@ enum SpotifyError: LocalizedError {
     case notSignedIn
     case noCredentials
     case premiumRequired
+    case insufficientScope
     case noActiveDevice
     case http(Int, String?)
     case decoding
@@ -17,6 +18,8 @@ enum SpotifyError: LocalizedError {
             return "Add a Spotify client ID in Settings to use the Spotify tab."
         case .premiumRequired:
             return "Playback control needs Spotify Premium. Browsing and 30-second previews still work."
+        case .insufficientScope:
+            return "Spotify needs a fresh sign-in to grant a missing permission. Tap Re-authorize Spotify in the Spotify tab."
         case .noActiveDevice:
             return "No active Spotify device. Open the Spotify app, play something once, then control it here."
         case .http(let code, let message):
@@ -51,7 +54,8 @@ final class SpotifyAPI {
             query: [
                 URLQueryItem(name: "q", value: query),
                 URLQueryItem(name: "type", value: "track,album,artist,playlist"),
-                URLQueryItem(name: "limit", value: "20")
+                // Feb 2026: search limit max dropped from 50 to 10.
+                URLQueryItem(name: "limit", value: "10")
             ],
             allowBrowseToken: true
         )
@@ -114,7 +118,33 @@ final class SpotifyAPI {
 
     func playlist(id: String) async throws -> (playlist: SPPlaylist, tracks: [SPTrack]) {
         let response: SPPlaylistDetail = try await get(path: "playlists/\(id)", allowBrowseToken: true)
-        return (response.playlist, response.tracks.items.compactMap(\.track?.track))
+        let embedded = response.trackItems.compactMap(\.track?.track)
+        // Feb 2026: contents come from GET /playlists/{id}/items, and
+        // playlists the user does not own return metadata only.
+        do {
+            var tracks: [SPTrack] = []
+            var offset = 0
+            for _ in 0..<4 {
+                let page: SPPage<SPPlaylistTrackItem> = try await get(
+                    path: "playlists/\(id)/items",
+                    query: [
+                        URLQueryItem(name: "limit", value: "50"),
+                        URLQueryItem(name: "offset", value: String(offset))
+                    ],
+                    allowBrowseToken: true
+                )
+                tracks.append(contentsOf: page.items.compactMap(\.track?.track))
+                offset += page.items.count
+                if page.next == nil || page.items.isEmpty { break }
+            }
+            return (response.playlist, tracks.isEmpty && !embedded.isEmpty ? embedded : tracks)
+        } catch {
+            if !embedded.isEmpty { return (response.playlist, embedded) }
+            if case SpotifyError.http(let code, _) = error, code == 403 {
+                throw SpotifyError.http(403, "Spotify only shares the contents of your own playlists with Wiki Native. Play in Spotify still works for this one.")
+            }
+            throw error
+        }
     }
 
     func album(id: String) async throws -> (album: SPAlbum, tracks: [SPTrack]) {
@@ -137,12 +167,12 @@ final class SpotifyAPI {
     }
 
     func artistTopTracks(id: String) async throws -> [SPTrack] {
-        let response: SPTopTracksResponse = try await get(
-            path: "artists/\(id)/top-tracks",
-            query: [URLQueryItem(name: "market", value: "US")],
-            allowBrowseToken: true
-        )
-        return response.tracks.compactMap(\.track)
+        // Feb 2026 removed GET /artists/{id}/top-tracks. Approximate with
+        // a catalog search for the artist, filtered to their own tracks.
+        let artist = try await artist(id: id)
+        let results = try await search(query: artist.name)
+        let own = results.tracks.filter { $0.artistIDs.contains(id) }
+        return own.isEmpty ? results.tracks : own
     }
 
     func artistAlbums(id: String) async throws -> [SPAlbum] {
@@ -167,9 +197,11 @@ final class SpotifyAPI {
 
     func savedTrackIDs(ids: [String]) async throws -> Set<String> {
         guard !ids.isEmpty else { return [] }
+        // Feb 2026: per-type contains endpoints unified into /me/library.
+        let uris = ids.map { "spotify:track:\($0)" }.joined(separator: ",")
         let response: [Bool] = try await get(
-            path: "me/tracks/contains",
-            query: [URLQueryItem(name: "ids", value: ids.joined(separator: ","))]
+            path: "me/library/contains",
+            query: [URLQueryItem(name: "uris", value: uris)]
         )
         var saved = Set<String>()
         for (index, flag) in response.enumerated() where flag && index < ids.count {
@@ -179,10 +211,11 @@ final class SpotifyAPI {
     }
 
     func setTrackSaved(id: String, saved: Bool) async throws {
+        // Feb 2026: save/remove unified into /me/library with URIs.
         try await send(
             method: saved ? "PUT" : "DELETE",
-            path: "me/tracks",
-            query: [URLQueryItem(name: "ids", value: id)]
+            path: "me/library",
+            query: [URLQueryItem(name: "uris", value: "spotify:track:\(id)")]
         )
     }
 
@@ -310,6 +343,9 @@ final class SpotifyAPI {
             let body = try? JSONDecoder().decode(SPAPIErrorBody.self, from: data)
             let message = body?.error?.message
             let reason = body?.error?.reason ?? ""
+            if http.statusCode == 403 && (message?.localizedCaseInsensitiveContains("insufficient client scope") ?? false) {
+                throw SpotifyError.insufficientScope
+            }
             if http.statusCode == 403 && (reason == "PREMIUM_REQUIRED" || (message?.localizedCaseInsensitiveContains("premium") ?? false)) {
                 throw SpotifyError.premiumRequired
             }
