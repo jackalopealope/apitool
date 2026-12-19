@@ -20,6 +20,8 @@ struct SettingsView: View {
     @State private var youtubeClientSecret = ""
     @State private var spotifyClientID = ""
     @State private var spotifyClientSecret = ""
+    @State private var rule34UserID = ""
+    @State private var rule34APIKey = ""
     @State private var mediaSaveMessage: String?
     @State private var quotaUsed = YouTubeAPI.quotaUsedToday()
 
@@ -149,6 +151,23 @@ struct SettingsView: View {
                 Text("Setup: Google Cloud Console → create project → enable YouTube Data API v3 → Credentials → API key. For sign-in, also create an OAuth client of type “TVs and Limited Input devices” and paste its ID and secret here. Full steps are in the project README.")
                     .font(.footnote)
                     .foregroundStyle(.secondary)
+            }
+
+            Section("Rule34.xxx") {
+                TextField("Rule34 user ID", text: $rule34UserID)
+                    .keyboardType(.numberPad)
+                    .textInputAutocapitalization(.never)
+                    .autocorrectionDisabled()
+                SecureField("Rule34 API key", text: $rule34APIKey)
+                    .textInputAutocapitalization(.never)
+                    .autocorrectionDisabled()
+                Button("Save Rule34 credentials") {
+                    KeychainStore.set(rule34UserID.trimmingCharacters(in: .whitespacesAndNewlines), for: .rule34UserID)
+                    KeychainStore.set(rule34APIKey.trimmingCharacters(in: .whitespacesAndNewlines), for: .rule34APIKey)
+                    mediaSaveMessage = "Rule34.xxx credentials saved to Keychain."
+                }
+                Text("Credentials are stored on this device in the iOS Keychain. Rule34.xxx searches use its public DAPI endpoint.")
+                    .font(.footnote).foregroundStyle(.secondary)
             }
 
             Section("Spotify") {
@@ -288,5 +307,7 @@ struct SettingsView: View {
         youtubeClientSecret = KeychainStore.get(.youtubeOAuthClientSecret) ?? ""
         spotifyClientID = KeychainStore.get(.spotifyClientID) ?? ""
         spotifyClientSecret = KeychainStore.get(.spotifyClientSecret) ?? ""
+        rule34UserID = KeychainStore.get(.rule34UserID) ?? ""
+        rule34APIKey = KeychainStore.get(.rule34APIKey) ?? ""
     }
 }
