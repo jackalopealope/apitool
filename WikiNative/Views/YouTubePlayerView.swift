@@ -153,7 +153,7 @@ struct YouTubePlayerView: View {
             NotificationCenter.default.removeObserver(failureObserver)
         }
         failureObserver = NotificationCenter.default.addObserver(
-            forName: AVPlayerItemFailedToPlayToEndTimeNotification,
+            forName: AVPlayerItem.failedToPlayToEndTimeNotification,
             object: item,
             queue: .main
         ) { _ in
@@ -204,7 +204,7 @@ struct YouTubePlayerView: View {
         // googlevideo binds stream URLs to the resolving client's
         // User-Agent; AVFoundation must fetch under the same identity.
         let options: [String: Any] = [
-            AVURLAssetHTTPHeaderFieldsKey: ["User-Agent": stream.userAgent]
+            "AVURLAssetHTTPHeaderFieldsKey": ["User-Agent": stream.userAgent]
         ]
         switch stream {
         case .hls(let url, _), .progressive(let url, _, _):
