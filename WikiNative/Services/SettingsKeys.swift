@@ -5,6 +5,7 @@ enum SettingsKey {
     static let theme = "theme"
     static let language = "language"
     static let strictExternalLinks = "strictExternalLinks"
+    static let showNowPlayingBar = "showNowPlayingBar"
 }
 
 enum AppTheme: String, CaseIterable, Identifiable {
