@@ -113,6 +113,21 @@ If Screen Time is managed with a passcode you do not hold, the passcode holder n
 | IPA will not install / "invalid" errors | Wrong file (artifact zip instead of the IPA inside), or an old AltServer on a new iOS beta | Unzip the artifact and install `WikiNative-unsigned.ipa`; update AltServer/AltStore to the latest version before blaming the IPA |
 | No expiry notifications | Notifications not allowed for Wiki Native | Settings → Notifications → Wiki Native → Allow; the in-app banner still works without them |
 | Articles fail to load on school Wi-Fi | Network filtering of Wikipedia domains | Try cellular or another network; saved offline articles always work |
+| YouTube/Spotify key fields empty after a reinstall or move | Keys live in the iOS Keychain, which app-data backups and container copies do not carry | Transfer them with the Settings copy buttons (next section), or re-paste from the Google Cloud / Spotify consoles |
+| Deactivate/activate fails with `UninstallProhibited` | Screen Time blocks app deletion, and deactivation uninstalls the app | Screen Time → Content & Privacy Restrictions → iTunes & App Store Purchases → Deleting Apps → Allow, retry, then restore the restriction if wanted |
+
+### Moving keys to a new install
+
+YouTube and Spotify keys and tokens are stored in the iOS Keychain under the app's own access group — deliberately not in the app's data folder. That means app-data backups (AltStore/SideStore deactivation backups, container exports, LiveContainer copies) restore your Library saves and settings but **not** your keys: a fresh install or a LiveContainer copy starts with empty key fields, and secure text fields cannot copy their contents out on their own.
+
+To move keys without retyping them:
+
+1. In the install that has your keys: **Settings → YouTube / Spotify** — each credential field has an eye button (reveal/hide) and a copy button. Tap copy for one field.
+2. Switch to the new install, paste into the matching field, and tap **Save YouTube keys** / **Save Spotify keys**.
+3. Repeat per field. Two fields restore the essentials (YouTube Data API key, Spotify client ID); the Google OAuth pair is only for subscriptions/playlists, and the Spotify secret only for signed-out browse mode.
+4. After the last paste, copy any harmless text to overwrite the clipboard.
+
+Sign-in tokens do not transfer — sign in again in the new install (Spotify may ask you to re-authorize once). If the old install is gone, re-paste the keys from the Google Cloud Console and Spotify dashboard using sections 5 and 6.
 
 ---
 
@@ -126,7 +141,7 @@ The YouTube tab uses the official YouTube Data API v3. Until you add a key, the 
 2. Open **APIs & Services → Library**, search **YouTube Data API v3**, and click **Enable**.
 3. Open **APIs & Services → Credentials → Create credentials → API key**. Copy the key.
 4. Optional but recommended: click the key and restrict it to **YouTube Data API v3** under API restrictions.
-5. In Wiki Native: **Settings → YouTube → YouTube Data API key** → paste → **Save YouTube keys**.
+5. In Wiki Native: **Settings → YouTube → YouTube Data API key** → paste → **Save YouTube keys**. (Each credential field has an eye button to reveal the value and a copy button for moving keys between installs — see "Moving keys to a new install" in section 4.)
 
 Quota: a fresh project gets **10,000 units/day**. A search costs **100 units**; video/channel/playlist/comment requests cost **1 unit** each. Wiki Native searches only when you tap search (never as you type), caches responses on disk, and shows today's usage in Settings. If quota runs out, cached results keep working and fresh requests resume the next day (Pacific time). **Settings → Clear YouTube cache** forces refetches at quota cost.
 
@@ -255,3 +270,4 @@ Then run on a simulator or your iPhone from Xcode as usual. The GitHub Actions r
 - Spotify: migrated to the February 2026 Web API (playlist `items`, unified `/me/library`, search limit 10, artist top-tracks replaced by search). Added the missing `user-follow-read` scope — after updating, tap **Re-authorize Spotify** once so the new permission is granted. Library sections now load independently, and Free accounts open tracks in the Spotify app instead of hitting a Premium error. App Remote Reconnect wakes Spotify via authorize-and-play when it is suspended.
 - YouTube: stream resolution now leads with the VISIONOS and IOS_PRODUCER clients (direct URLs, no proof-of-origin token), sends the resolving client's User-Agent to googlevideo, probes each stream before playback, and re-resolves once if playback fails.
 - App icon: neon green `>_` on black with retro terminal scanlines. The PNG is generated at build time from `icon-1024.png.b64` (the push route is text-only).
+- Settings: every credential field gained an eye (reveal/hide) button and a copy button, so keys can move between installs by paste instead of retyping — secure fields cannot copy out on their own, and Keychain items do not travel with app-data backups.
