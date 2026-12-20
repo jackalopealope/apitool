@@ -11,10 +11,14 @@ struct SettingsView: View {
     @EnvironmentObject private var youTubeAuth: YouTubeAuth
     @EnvironmentObject private var spotifyAuth: SpotifyAuth
     @EnvironmentObject private var spotifyRemote: SpotifyRemote
+    @EnvironmentObject private var appLock: AppLock
 
     @State private var customLanguage = ""
     @State private var expiryInfo = ExpiryManager.current()
     @State private var showRefreshFallback = false
+    @State private var showAppLockSetup = false
+    @State private var showAppLockChange = false
+    @State private var showAppLockDisable = false
 
     // Media credentials (loaded from Keychain, saved back on demand)
     @State private var youtubeAPIKey = ""
@@ -212,6 +216,43 @@ struct SettingsView: View {
                 }
             }
 
+            Section("App Lock") {
+                if appLock.config.enabled {
+                    HStack {
+                        Text("App Lock")
+                        Spacer()
+                        Text("On — \(appLock.config.mode.label)\(appLock.config.requireBiometrics ? " + \(appLock.biometryName)" : "")")
+                            .foregroundStyle(.secondary)
+                    }
+                    Toggle("Require \(appLock.biometryName)", isOn: Binding(
+                        get: { appLock.config.requireBiometrics },
+                        set: { appLock.setRequireBiometrics($0) }
+                    ))
+                    .disabled(!appLock.biometryAvailable)
+                    if !appLock.biometryAvailable {
+                        Text("\(appLock.biometryName) is not available on this device, so only the \(appLock.config.mode.label.lowercased()) is required.")
+                            .font(.footnote)
+                            .foregroundStyle(.secondary)
+                    }
+                    Picker("Re-lock after", selection: Binding(
+                        get: { appLock.config.timeoutSeconds },
+                        set: { appLock.setTimeout($0) }
+                    )) {
+                        Text("Immediately").tag(0)
+                        Text("1 minute").tag(60)
+                        Text("5 minutes").tag(300)
+                        Text("Cold launch only").tag(-1)
+                    }
+                    Button("Change \(appLock.config.mode.label)") { showAppLockChange = true }
+                    Button("Turn Off App Lock", role: .destructive) { showAppLockDisable = true }
+                } else {
+                    Button("Set Up App Lock") { showAppLockSetup = true }
+                    Text("Locks Wiki Native behind both \(appLock.biometryName) and a PIN or password you choose. Both are required to unlock.")
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
+                }
+            }
+
             Section("Sideload signing") {
                 Text(expiryInfo.summaryText)
                     .font(.subheadline)
@@ -242,6 +283,18 @@ struct SettingsView: View {
             }
         }
         .navigationTitle("Settings")
+        .sheet(isPresented: $showAppLockSetup) {
+            AppLockSetupView()
+                .environmentObject(appLock)
+        }
+        .sheet(isPresented: $showAppLockChange) {
+            AppLockSetupView(changing: true)
+                .environmentObject(appLock)
+        }
+        .sheet(isPresented: $showAppLockDisable) {
+            AppLockDisableView()
+                .environmentObject(appLock)
+        }
         .onAppear {
             expiryInfo = ExpiryManager.current()
             loadMediaFields()
