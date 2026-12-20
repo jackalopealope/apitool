@@ -5,6 +5,8 @@ struct ContentView: View {
     @EnvironmentObject private var spotifyAuth: SpotifyAuth
     @EnvironmentObject private var spotifyRemote: SpotifyRemote
 
+    @AppStorage(SettingsKey.showNowPlayingBar) private var showNowPlayingBar: Bool = true
+
     @State private var wikiPath: [Route] = []
     @State private var youtubePath: [YTRoute] = []
     @State private var spotifyPath: [SPRoute] = []
@@ -59,7 +61,7 @@ struct ContentView: View {
                 // tab bar, blocking the tabs. Float it above the tab bar
                 // instead: bottom safe-area inset + tab bar height (49)
                 // + spacing, so tabs stay tappable on every device.
-                if spotifyAuth.isSignedIn, spotifyRemote.nowPlaying?.track != nil {
+                if showNowPlayingBar, spotifyAuth.isSignedIn, spotifyRemote.nowPlaying?.track != nil {
                     GeometryReader { geo in
                         VStack {
                             Spacer()
