@@ -54,13 +54,26 @@ struct ContentView: View {
                 .tabItem { Label("Settings", systemImage: "gearshape") }
                 .tag(AppRouter.Tab.settings)
             }
-            .safeAreaInset(edge: .bottom) {
+            .overlay(alignment: .bottom) {
+                // safeAreaInset on a TabView lands the bar on top of the
+                // tab bar, blocking the tabs. Float it above the tab bar
+                // instead: bottom safe-area inset + tab bar height (49)
+                // + spacing, so tabs stay tappable on every device.
                 if spotifyAuth.isSignedIn, spotifyRemote.nowPlaying?.track != nil {
-                    NowPlayingBar {
-                        showNowPlaying = true
+                    GeometryReader { geo in
+                        VStack {
+                            Spacer()
+                            NowPlayingBar {
+                                showNowPlaying = true
+                            }
+                            .shadow(color: .black.opacity(0.18), radius: 8, y: 2)
+                            .padding(.bottom, geo.safeAreaInsets.bottom + 57)
+                        }
                     }
+                    .transition(.move(edge: .bottom).combined(with: .opacity))
                 }
             }
+            .animation(.easeInOut(duration: 0.2), value: spotifyRemote.nowPlaying?.track?.id)
         }
         .sheet(isPresented: $showNowPlaying) {
             NavigationStack {
