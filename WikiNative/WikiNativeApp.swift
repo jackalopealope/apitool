@@ -11,6 +11,7 @@ struct WikiNativeApp: App {
     @StateObject private var spotifyAuth: SpotifyAuth
     @StateObject private var spotifyRemote: SpotifyRemote
     @StateObject private var previewPlayer = PreviewPlayer()
+    @StateObject private var appLock = AppLock()
 
     init() {
         let auth = SpotifyAuth()
@@ -20,13 +21,22 @@ struct WikiNativeApp: App {
 
     var body: some Scene {
         WindowGroup {
-            ContentView()
+            ZStack {
+                ContentView()
                 .preferredColorScheme(AppTheme(rawValue: themeRaw)?.colorScheme)
                 .environmentObject(router)
                 .environmentObject(youTubeAuth)
                 .environmentObject(spotifyAuth)
                 .environmentObject(spotifyRemote)
                 .environmentObject(previewPlayer)
+                .environmentObject(appLock)
+                if appLock.isLocked {
+                    AppLockView()
+                        .environmentObject(appLock)
+                        .transition(.opacity)
+                }
+            }
+            .animation(.easeInOut(duration: 0.2), value: appLock.isLocked)
                 .onOpenURL { url in
                     spotifyRemote.handleOpenURL(url)
                 }
@@ -49,7 +59,9 @@ struct WikiNativeApp: App {
                         // Spotify can release the connection.
                         spotifyRemote.disconnect()
                         previewPlayer.stop()
+                        appLock.noteBackground()
                     case .active:
+                        appLock.noteForeground()
                         if spotifyAuth.isSignedIn {
                             Task { await spotifyRemote.connect() }
                             spotifyRemote.startPolling()
