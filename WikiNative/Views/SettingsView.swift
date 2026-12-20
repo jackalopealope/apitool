@@ -6,6 +6,7 @@ struct SettingsView: View {
     @AppStorage(SettingsKey.theme) private var themeRaw: String = AppTheme.system.rawValue
     @AppStorage(SettingsKey.language) private var language: String = "en"
     @AppStorage(SettingsKey.strictExternalLinks) private var strictExternalLinks: Bool = true
+    @AppStorage(SettingsKey.showNowPlayingBar) private var showNowPlayingBar: Bool = true
 
     @EnvironmentObject private var youTubeAuth: YouTubeAuth
     @EnvironmentObject private var spotifyAuth: SpotifyAuth
@@ -49,6 +50,7 @@ struct SettingsView: View {
                         Text(theme.label).tag(theme.rawValue)
                     }
                 }
+                Toggle("Show Now Playing bar", isOn: $showNowPlayingBar)
             }
 
             Section("Wikipedia edition") {
