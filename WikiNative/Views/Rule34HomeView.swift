@@ -4,6 +4,7 @@ struct Rule34HomeView: View {
     @EnvironmentObject private var router: AppRouter
     @AppStorage("rule34.accountBlacklist") private var accountBlacklist = ""
     @State private var query = ""
+    @State private var tagSuggestions: [R34TagSuggestion] = []
     @State private var posts: [R34Post] = []
     @State private var page = 0
     @State private var isSearching = false
@@ -45,6 +46,18 @@ struct Rule34HomeView: View {
                         .autocorrectionDisabled()
                         .submitLabel(.search)
                         .onSubmit { Task { await search(reset: true) } }
+                        .task(id: currentTag) {
+                            tagSuggestions = []
+                            guard currentTag.count >= 2 else { return }
+                            do {
+                                try await Task.sleep(nanoseconds: 300_000_000)
+                                let matches = try await Rule34API.shared.autocomplete(query: currentTag)
+                                guard !Task.isCancelled else { return }
+                                tagSuggestions = Array(matches.prefix(8))
+                            } catch {
+                                if !Task.isCancelled { tagSuggestions = [] }
+                            }
+                        }
                     Button {
                         Task { await search(reset: true) }
                     } label: {
@@ -56,6 +69,25 @@ struct Rule34HomeView: View {
                 Text("Use Rule34.xxx tag syntax. Search is sent only when you submit.")
                     .font(.caption)
                     .foregroundStyle(.secondary)
+            }
+
+            if !tagSuggestions.isEmpty {
+                Section("Tag suggestions") {
+                    ForEach(tagSuggestions) { suggestion in
+                        Button {
+                            applySuggestion(suggestion)
+                        } label: {
+                            HStack {
+                                Text(suggestion.label)
+                                Spacer()
+                                Image(systemName: "arrow.up.left")
+                                    .font(.caption)
+                                    .foregroundStyle(.secondary)
+                            }
+                        }
+                        .buttonStyle(.plain)
+                    }
+                }
             }
 
             if let errorMessage {
@@ -120,6 +152,19 @@ struct Rule34HomeView: View {
             }
         }
         .refreshable { await search(reset: true) }
+    }
+
+    private var currentTag: String {
+        query.split(whereSeparator: \.isWhitespace).last.map(String.init) ?? ""
+    }
+
+    private func applySuggestion(_ suggestion: R34TagSuggestion) {
+        if let boundary = query.lastIndex(where: { $0.isWhitespace }) {
+            query = String(query[...boundary]) + suggestion.value + " "
+        } else {
+            query = suggestion.value + " "
+        }
+        tagSuggestions = []
     }
 
     private func refreshCredentialState() {
