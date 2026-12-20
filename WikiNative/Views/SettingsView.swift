@@ -1,4 +1,5 @@
 import SwiftUI
+import UIKit
 
 struct SettingsView: View {
     @AppStorage(SettingsKey.textScale) private var textScale: Double = 1.0
@@ -82,15 +83,9 @@ struct SettingsView: View {
             }
 
             Section("YouTube") {
-                SecureField("YouTube Data API key", text: $youtubeAPIKey)
-                    .textInputAutocapitalization(.never)
-                    .autocorrectionDisabled()
-                SecureField("Google OAuth client ID (TV / limited-input)", text: $youtubeClientID)
-                    .textInputAutocapitalization(.never)
-                    .autocorrectionDisabled()
-                SecureField("Google OAuth client secret", text: $youtubeClientSecret)
-                    .textInputAutocapitalization(.never)
-                    .autocorrectionDisabled()
+                KeyFieldRow(title: "YouTube Data API key", text: $youtubeAPIKey)
+                KeyFieldRow(title: "Google OAuth client ID (TV / limited-input)", text: $youtubeClientID)
+                KeyFieldRow(title: "Google OAuth client secret", text: $youtubeClientSecret)
                 Button("Save YouTube keys") {
                     KeychainStore.set(youtubeAPIKey.trimmingCharacters(in: .whitespacesAndNewlines), for: .youtubeAPIKey)
                     KeychainStore.set(youtubeClientID.trimmingCharacters(in: .whitespacesAndNewlines), for: .youtubeOAuthClientID)
@@ -152,12 +147,8 @@ struct SettingsView: View {
             }
 
             Section("Spotify") {
-                SecureField("Spotify client ID", text: $spotifyClientID)
-                    .textInputAutocapitalization(.never)
-                    .autocorrectionDisabled()
-                SecureField("Spotify client secret (browse mode only)", text: $spotifyClientSecret)
-                    .textInputAutocapitalization(.never)
-                    .autocorrectionDisabled()
+                KeyFieldRow(title: "Spotify client ID", text: $spotifyClientID)
+                KeyFieldRow(title: "Spotify client secret (browse mode only)", text: $spotifyClientSecret)
                 Button("Save Spotify keys") {
                     KeychainStore.set(spotifyClientID.trimmingCharacters(in: .whitespacesAndNewlines), for: .spotifyClientID)
                     KeychainStore.set(spotifyClientSecret.trimmingCharacters(in: .whitespacesAndNewlines), for: .spotifyClientSecret)
@@ -288,5 +279,52 @@ struct SettingsView: View {
         youtubeClientSecret = KeychainStore.get(.youtubeOAuthClientSecret) ?? ""
         spotifyClientID = KeychainStore.get(.spotifyClientID) ?? ""
         spotifyClientSecret = KeychainStore.get(.spotifyClientSecret) ?? ""
+    }
+}
+
+/// Credential field with reveal and copy affordances, so keys can move
+/// between installs by paste instead of retyping. Copy is user-initiated
+/// and copies only this field's current value.
+private struct KeyFieldRow: View {
+    let title: String
+    @Binding var text: String
+
+    @State private var revealed = false
+    @State private var copied = false
+
+    var body: some View {
+        HStack(spacing: 8) {
+            Group {
+                if revealed {
+                    TextField(title, text: $text)
+                } else {
+                    SecureField(title, text: $text)
+                }
+            }
+            .textInputAutocapitalization(.never)
+            .autocorrectionDisabled()
+
+            Button {
+                revealed.toggle()
+            } label: {
+                Image(systemName: revealed ? "eye.slash" : "eye")
+            }
+            .buttonStyle(.borderless)
+            .accessibilityLabel(revealed ? "Hide \(title)" : "Show \(title)")
+
+            Button {
+                UIPasteboard.general.string = text.trimmingCharacters(in: .whitespacesAndNewlines)
+                copied = true
+                Task {
+                    try? await Task.sleep(for: .seconds(1.5))
+                    copied = false
+                }
+            } label: {
+                Image(systemName: copied ? "checkmark" : "doc.on.doc")
+            }
+            .buttonStyle(.borderless)
+            .disabled(text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+            .accessibilityLabel("Copy \(title)")
+        }
     }
 }
