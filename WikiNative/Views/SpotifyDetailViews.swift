@@ -479,14 +479,12 @@ struct SpotifyNowPlayingView: View {
                 } description: {
                     Text(emptyText)
                 } actions: {
-                    if SpotifyRemote.isSpotifyInstalled {
-                        Button("Open Spotify") {
-                            if let url = URL(string: "spotify://") {
-                                UIApplication.shared.open(url)
-                            }
+                    Button("Open Spotify") {
+                        if let url = URL(string: "spotify://") {
+                            UIApplication.shared.open(url)
                         }
-                        .buttonStyle(.borderedProminent)
                     }
+                    .buttonStyle(.borderedProminent)
                     Button("Refresh") {
                         Task { await remote.refreshNowPlaying() }
                     }
@@ -508,16 +506,13 @@ struct SpotifyNowPlayingView: View {
     }
 
     private var emptyText: String {
-        if !SpotifyRemote.isSpotifyInstalled {
-            return "The Spotify app is not installed. Playback control needs it; previews in the Spotify tab still work."
-        }
         if !auth.isSignedIn {
             return "Sign in to Spotify to see and control playback."
         }
         if remote.isPremium == false {
             return "Playback control needs Spotify Premium. Start something in the Spotify app and it will show here."
         }
-        return "Start a track in the Spotify tab or the Spotify app, then control it here."
+        return "Start a track in the Spotify tab or the Spotify app, then control it here. Playback control needs the Spotify app installed and playing."
     }
 
     private func content(nowPlaying: SPNowPlaying, track: SPTrack) -> some View {
