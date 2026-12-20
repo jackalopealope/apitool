@@ -2,6 +2,7 @@ import SwiftUI
 
 struct Rule34HomeView: View {
     @EnvironmentObject private var router: AppRouter
+    @AppStorage("rule34.accountBlacklist") private var accountBlacklist = ""
     @State private var query = ""
     @State private var posts: [R34Post] = []
     @State private var page = 0
@@ -137,7 +138,7 @@ struct Rule34HomeView: View {
         isSearching = true
         defer { isSearching = false }
         do {
-            let found = try await Rule34API.shared.search(tags: query, page: page)
+            let found = try await Rule34API.shared.search(tags: query, blacklist: accountBlacklist, page: page)
             if reset {
                 posts = found
             } else {
