@@ -78,13 +78,27 @@ actor Rule34API {
         session = URLSession(configuration: config)
     }
 
-    func search(tags: String, page: Int = 0, limit: Int = 50) async throws -> [R34Post] {
+    func search(tags: String, blacklist: String = "", page: Int = 0, limit: Int = 50) async throws -> [R34Post] {
         guard let apiKey = KeychainStore.get(.rule34APIKey), !apiKey.isEmpty,
               let userID = KeychainStore.get(.rule34UserID), !userID.isEmpty else {
             throw Rule34Error.missingCredentials
         }
 
         var components = URLComponents(string: "https://api.rule34.xxx/index.php")!
+        // Apply the saved account blacklist to every request and always exclude AI-tagged posts.
+        let requestedTags = tags.split(whereSeparator: { $0.isWhitespace || $0 == "," }).map(String.init)
+        let blacklistedTags = blacklist.split(whereSeparator: { $0.isWhitespace || $0 == "," }).map(String.init)
+        var searchTerms = requestedTags
+        for tag in blacklistedTags where !tag.isEmpty {
+            let exclusion = tag.hasPrefix("-") ? tag : "-\\(tag)"
+            if !searchTerms.contains(where: { $0.caseInsensitiveCompare(exclusion) == .orderedSame }) {
+                searchTerms.append(exclusion)
+            }
+        }
+        if !searchTerms.contains(where: { $0.caseInsensitiveCompare("-ai_generated") == .orderedSame }) {
+            searchTerms.append("-ai_generated")
+        }
+
         components.queryItems = [
             URLQueryItem(name: "page", value: "dapi"),
             URLQueryItem(name: "s", value: "post"),
@@ -92,7 +106,7 @@ actor Rule34API {
             URLQueryItem(name: "json", value: "1"),
             URLQueryItem(name: "limit", value: String(min(max(limit, 1), 100))),
             URLQueryItem(name: "pid", value: String(max(0, page))),
-            URLQueryItem(name: "tags", value: tags.trimmingCharacters(in: .whitespacesAndNewlines)),
+            URLQueryItem(name: "tags", value: searchTerms.joined(separator: " ").trimmingCharacters(in: .whitespacesAndNewlines)),
             URLQueryItem(name: "api_key", value: apiKey),
             URLQueryItem(name: "user_id", value: userID)
         ]
