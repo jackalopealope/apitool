@@ -10,7 +10,6 @@ import SpotifyiOS
 @MainActor
 final class SpotifyRemote: NSObject, ObservableObject {
     enum ConnectionState: Equatable {
-        case notInstalled
         case notConnected
         case connecting
         case connected
@@ -37,13 +36,14 @@ final class SpotifyRemote: NSObject, ObservableObject {
         self.auth = auth
         self.api = SpotifyAPI(auth: auth)
         super.init()
-        connectionState = Self.isSpotifyInstalled ? .notConnected : .notInstalled
+        connectionState = .notConnected
     }
 
-    static var isSpotifyInstalled: Bool {
-        guard let url = URL(string: "spotify://") else { return false }
-        return UIApplication.shared.canOpenURL(url)
-    }
+    // No canOpenURL("spotify://") installed check: inside LiveContainer
+    // the query runs against the host app's declared schemes and returns
+    // false even with Spotify installed, which used to block App Remote
+    // entirely. connect() now attempts the connection and lets the SDK
+    // delegate report failure, with Web API controls as fallback.
 
     var isConnected: Bool { connectionState == .connected }
 
@@ -67,10 +67,6 @@ final class SpotifyRemote: NSObject, ObservableObject {
     func connect(userInitiated: Bool = false) async {
         lastConnectUserInitiated = userInitiated
         if userInitiated { triedAuthorizeAndPlay = false }
-        guard Self.isSpotifyInstalled else {
-            connectionState = .notInstalled
-            return
-        }
         guard let clientID = KeychainStore.get(.spotifyClientID), !clientID.isEmpty else {
             connectionState = .failed("Add a Spotify client ID in Settings.")
             return
@@ -114,7 +110,7 @@ final class SpotifyRemote: NSObject, ObservableObject {
         pollingTask = nil
         appRemote?.disconnect()
         if connectionState == .connected || connectionState == .connecting {
-            connectionState = Self.isSpotifyInstalled ? .notConnected : .notInstalled
+            connectionState = .notConnected
         }
     }
 
@@ -400,6 +396,17 @@ extension SpotifyRemote: SPTAppRemoteDelegate {
                 triedAuthorizeAndPlay = true
                 connectionState = .connecting
                 appRemote.authorizeAndPlayURI("")
+                // The authorize callback returns via wikinative://, which
+                // cannot reach a LiveContainer guest. If no connection
+                // lands shortly, fall back to Web API controls instead of
+                // sitting in .connecting forever.
+                Task { @MainActor in
+                    try? await Task.sleep(nanoseconds: 20_000_000_000)
+                    if connectionState == .connecting {
+                        connectionState = .failed("Could not reach the Spotify app from here. Open Spotify, play something once, then tap Reconnect — Web API controls work meanwhile.")
+                        startPolling()
+                    }
+                }
                 return
             }
             connectionState = .failed(error?.localizedDescription ?? "Could not connect to the Spotify app. Open Spotify, play something once, then tap Reconnect.")
@@ -409,7 +416,7 @@ extension SpotifyRemote: SPTAppRemoteDelegate {
 
     nonisolated func appRemote(_ appRemote: SPTAppRemote, didDisconnectWithError error: Error?) {
         Task { @MainActor in
-            connectionState = Self.isSpotifyInstalled ? .notConnected : .notInstalled
+            connectionState = .notConnected
             startPolling()
         }
     }
