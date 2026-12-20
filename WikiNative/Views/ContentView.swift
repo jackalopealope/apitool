@@ -16,6 +16,10 @@ struct ContentView: View {
     @State private var expiryInfo = ExpiryManager.current()
     @State private var showNowPlaying = false
 
+    private var barVisible: Bool {
+        showNowPlayingBar && spotifyAuth.isSignedIn && spotifyRemote.nowPlaying?.track != nil
+    }
+
     var body: some View {
         VStack(spacing: 0) {
             if expiryInfo.isExpiringSoon {
@@ -63,12 +67,17 @@ struct ContentView: View {
                 .tabItem { Label("Settings", systemImage: "gearshape") }
                 .tag(AppRouter.Tab.settings)
             }
+            // Reserve bottom space while the mini-bar is visible so tab
+            // content (lists, bottom-placed search bars, keyboard
+            // avoidance) lifts clear of the floating bar instead of
+            // sliding underneath it.
+            .safeAreaPadding(.bottom, barVisible ? 72 : 0)
             .overlay(alignment: .bottom) {
                 // safeAreaInset on a TabView lands the bar on top of the
                 // tab bar, blocking the tabs. Float it above the tab bar
                 // instead: bottom safe-area inset + tab bar height (49)
                 // + spacing, so tabs stay tappable on every device.
-                if showNowPlayingBar, spotifyAuth.isSignedIn, spotifyRemote.nowPlaying?.track != nil {
+                if barVisible {
                     GeometryReader { geo in
                         VStack {
                             Spacer()
@@ -82,7 +91,7 @@ struct ContentView: View {
                     .transition(.move(edge: .bottom).combined(with: .opacity))
                 }
             }
-            .animation(.easeInOut(duration: 0.2), value: spotifyRemote.nowPlaying?.track?.id)
+            .animation(.easeInOut(duration: 0.2), value: barVisible)
         }
         .sheet(isPresented: $showNowPlaying) {
             NavigationStack {
