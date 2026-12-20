@@ -23,6 +23,7 @@ struct SettingsView: View {
     @State private var spotifyClientSecret = ""
     @State private var rule34UserID = ""
     @State private var rule34APIKey = ""
+    @AppStorage("rule34.accountBlacklist") private var rule34AccountBlacklist = ""
     @State private var mediaSaveMessage: String?
     @State private var quotaUsed = YouTubeAPI.quotaUsedToday()
 
@@ -163,6 +164,17 @@ struct SettingsView: View {
                 }
                 Text("Credentials are stored on this device in the iOS Keychain. Rule34.xxx searches use its public DAPI endpoint.")
                     .font(.footnote).foregroundStyle(.secondary)
+                VStack(alignment: .leading, spacing: 8) {
+                    Text("Account tag blacklist")
+                        .font(.subheadline.weight(.semibold))
+                    TextEditor(text: $rule34AccountBlacklist)
+                        .frame(minHeight: 110)
+                        .textInputAutocapitalization(.never)
+                        .autocorrectionDisabled()
+                    Text("Paste the tags from Rule34.xxx → Account → Options → Tag Blacklist. Separate tags with spaces, commas, or new lines. Wiki Native applies these exclusions to every search and always excludes ai_generated. This is a local copy; it does not sync changes back to Rule34.xxx.")
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
+                }
             }
 
             Section("Spotify") {
