@@ -24,6 +24,19 @@ targets:
         script: |
           mkdir -p "$SRCROOT/WikiNative/Assets.xcassets/AppIcon.appiconset"
           base64 -D -i "$SRCROOT/WikiNative/Assets.xcassets/AppIcon.appiconset/icon-1024.png.b64" -o "$SRCROOT/WikiNative/Assets.xcassets/AppIcon.appiconset/icon-1024.png"
+    postBuildScripts:
+      - name: Strip Symbols (Release)
+        script: |
+          # Plain `xcodebuild build` leaves the full symbol table in the
+          # executable (about half its size, growing with every feature).
+          # Strip local/debug symbols in Release; SideStore re-signs on
+          # install, and CI uploads no dSYM.
+          if [ "$CONFIGURATION" = "Release" ]; then
+            xcrun strip -x -S "$BUILT_PRODUCTS_DIR/$EXECUTABLE_PATH"
+            if [ -f "$BUILT_PRODUCTS_DIR/$FRAMEWORKS_FOLDER_PATH/SpotifyiOS.framework/SpotifyiOS" ]; then
+              xcrun strip -x -S "$BUILT_PRODUCTS_DIR/$FRAMEWORKS_FOLDER_PATH/SpotifyiOS.framework/SpotifyiOS"
+            fi
+          fi
     info:
       path: WikiNative/Info.plist
       properties:
