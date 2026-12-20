@@ -32,8 +32,12 @@ targets:
           # Strip local/debug symbols in Release; SideStore re-signs on
           # install, and CI uploads no dSYM.
           if [ "$CONFIGURATION" = "Release" ]; then
+            # SPM XCFramework binaries can land read-only (444); strip
+            # needs write permission or the script phase fails the build.
+            chmod +w "$BUILT_PRODUCTS_DIR/$EXECUTABLE_PATH"
             xcrun strip -x -S "$BUILT_PRODUCTS_DIR/$EXECUTABLE_PATH"
             if [ -f "$BUILT_PRODUCTS_DIR/$FRAMEWORKS_FOLDER_PATH/SpotifyiOS.framework/SpotifyiOS" ]; then
+              chmod +w "$BUILT_PRODUCTS_DIR/$FRAMEWORKS_FOLDER_PATH/SpotifyiOS.framework/SpotifyiOS"
               xcrun strip -x -S "$BUILT_PRODUCTS_DIR/$FRAMEWORKS_FOLDER_PATH/SpotifyiOS.framework/SpotifyiOS"
             fi
           fi
