@@ -298,7 +298,6 @@ struct SettingsView: View {
         switch spotifyRemote.connectionState {
         case .connected: return "Connected"
         case .connecting: return "Connecting…"
-        case .notInstalled: return "Spotify app not installed"
         case .notConnected: return "Not connected"
         case .failed(let message): return message
         }
