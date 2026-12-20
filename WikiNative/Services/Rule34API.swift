@@ -90,7 +90,7 @@ actor Rule34API {
         let blacklistedTags = blacklist.split(whereSeparator: { $0.isWhitespace || $0 == "," }).map(String.init)
         var searchTerms = requestedTags
         for tag in blacklistedTags where !tag.isEmpty {
-            let exclusion = tag.hasPrefix("-") ? tag : "-\\(tag)"
+            let exclusion = tag.hasPrefix("-") ? tag : "-\(tag)"
             if !searchTerms.contains(where: { $0.caseInsensitiveCompare(exclusion) == .orderedSame }) {
                 searchTerms.append(exclusion)
             }
