@@ -68,6 +68,14 @@ struct R34Post: Decodable, Identifiable, Hashable {
     }
 }
 
+struct R34TagSuggestion: Decodable, Identifiable, Hashable {
+    let label: String
+    let value: String
+    let type: String?
+
+    var id: String { value }
+}
+
 actor Rule34API {
     static let shared = Rule34API()
     private let session: URLSession
@@ -76,6 +84,35 @@ actor Rule34API {
         let config = URLSessionConfiguration.default
         config.timeoutIntervalForRequest = 30
         session = URLSession(configuration: config)
+    }
+
+    func autocomplete(query: String) async throws -> [R34TagSuggestion] {
+        let trimmed = query.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else { return [] }
+
+        var components = URLComponents(string: "https://api.rule34.xxx/autocomplete.php")!
+        components.queryItems = [URLQueryItem(name: "q", value: trimmed)]
+        guard let url = components.url else { throw Rule34Error.decoding }
+
+        var request = URLRequest(url: url)
+        request.setValue("application/json", forHTTPHeaderField: "Accept")
+        request.setValue("WikiNative/1.2 (iOS)", forHTTPHeaderField: "User-Agent")
+
+        let (data, response): (Data, URLResponse)
+        do {
+            (data, response) = try await session.data(for: request)
+        } catch {
+            throw Rule34Error.network(error.localizedDescription)
+        }
+        guard let http = response as? HTTPURLResponse else { throw Rule34Error.decoding }
+        guard (200...299).contains(http.statusCode) else {
+            throw Rule34Error.http(http.statusCode, String(data: data, encoding: .utf8))
+        }
+        do {
+            return try JSONDecoder().decode([R34TagSuggestion].self, from: data)
+        } catch {
+            throw Rule34Error.decoding
+        }
     }
 
     func search(tags: String, blacklist: String = "", page: Int = 0, limit: Int = 50) async throws -> [R34Post] {
