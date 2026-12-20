@@ -166,15 +166,10 @@ struct SpotifyHomeView: View {
                     Spacer()
                     connectionBadge
                 }
-                if remote.connectionState == .notInstalled {
-                    Text("The Spotify app is not installed. Playback control and full tracks need it; previews below still work.")
+                if case .failed = remote.connectionState {
+                    Text("Couldn't reach the Spotify app from here. Playback control still works through the Web API while Spotify is playing — open Spotify, play something once, then tap Reconnect for the direct link. Full playback control needs the Spotify app installed.")
                         .font(.footnote)
                         .foregroundStyle(.secondary)
-                    Button("Get Spotify on the App Store") {
-                        if let url = URL(string: "https://apps.apple.com/app/spotify/id324684580") {
-                            UIApplication.shared.open(url)
-                        }
-                    }
                 } else if remote.isPremium == false {
                     Text("This account is on Spotify Free. On-demand playback control needs Premium — browsing, likes, and 30-second previews still work.")
                         .font(.footnote)
@@ -244,10 +239,6 @@ struct SpotifyHomeView: View {
                 Label("Connecting…", systemImage: "link.circle")
                     .font(.caption)
                     .foregroundStyle(.secondary)
-            case .notInstalled:
-                Label("App missing", systemImage: "exclamationmark.circle")
-                    .font(.caption)
-                    .foregroundStyle(.orange)
             case .failed:
                 Button("Reconnect") {
                     Task { await remote.connect(userInitiated: true) }
